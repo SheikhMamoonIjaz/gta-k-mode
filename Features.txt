@@ -1,0 +1,42 @@
+GTA K MODE    /    3.1.0
+
+NEW IN 3.1
+Windows notifications and a gold notice show new launcher versions.
+Update first opens the right page. Play unlocks after installation.
+Credits and open-source license details are available under Options.
+
+PLAY
+01  Animated pixel-art skyline and a skippable startup screen
+02  Day and moonlight colors, stepped buttons and motion controls
+03  Full-screen and windowed layouts
+04  Automatic detection for 1080p and 1440p displays
+05  A dedicated graphics profile for each screen
+06  Six presets from Recommended through Ultra RT
+07  Hardware-aware choices for native graphics, RT and 2x generation
+08  Optional city detail adjustments after a slow session
+
+CONTROLS AND GAME MODE
+09  Live XInput buttons, sticks, D-pad and triggers
+10  Controller navigation with an input test page
+11  Normal and K Mode with individual app choices
+12  Delayed close requests and optional Wi-Fi disconnection
+13  App and Wi-Fi recovery with a manual restore shortcut
+14  RAM cleanup with before-and-after readings
+15  VRAM cleanup for selected GPU-using apps
+
+LIVE AND RECOVERY
+16  Real frame timing graph, slow samples and longest frames
+17  CPU, GPU, RAM, VRAM and supported GPU temperature readings
+18  One-minute benchmark and previous same-screen comparison
+19  Hardware and game log diagnostics with next steps
+20  Crash detection and recovery of known-good graphics
+21  Private report preview and local export
+22  Verified VODKA save backups before play
+
+LAUNCHERS
+23  Launcher discovery, folder selection, sync preview and rollback
+24  Version tracking, release checks and verified background downloads
+25  First-install support for verified VODKA and Project Americas packages
+
+Press F1 in GTA K Mode for a quick guide. Available settings and measurements
+depend on the detected hardware, connected launchers and their log formats.

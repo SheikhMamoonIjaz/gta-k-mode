@@ -1,0 +1,62 @@
+GTA K MODE    /    3.1.0    /    Windows x64
+
+FIRST DRIVE
+1. Extract the complete archive to a writable folder. Double-click Install.cmd.
+   Choose Y to watch for games at sign-in or N to start watching when you open
+   the app. This keeps any existing sign-in shortcut. For portable use, run
+   GTA K Mode.exe from the extracted folder and keep all files together.
+2. Open Updates. Check all three launchers or select Choose folder. For a new
+   VODKA or Project Americas setup, use Download & verify, then Install launcher
+   if offered. Open the publisher's launcher once, choose your own game folder,
+   and let it create its settings. Check LarpCity's release page if unavailable.
+3. Pick Display and Graphics. Recommended matches the detected hardware. Your
+   laptop and monitor keep separate choices. Pick a screen manually to edit it.
+   Return to Display and turn on Auto detect to resume automatic selection.
+4. Choose Normal to stay online with your apps open. Choose K Mode to request
+   a normal close for selected apps and optionally disconnect Wi-Fi. Save work
+   first. Some apps can refuse or stay in the tray. Open documents, downloads,
+   chats and tabs may need your attention. Bluetooth and audio remain available.
+5. Use Save & sync to review changes. Play GTA 6 uses VODKA Quick Play.
+   Project Americas opens its own launcher. LarpCity uses its own launch script.
+   Only connect software and game installations that you trust.
+
+DURING PLAY
+The launcher closes by default. Live monitoring continues separately. Reopen
+GTA K Mode for the dashboard or enable Stay available in game under Options.
+F1 opens the guide. F11 toggles full screen. Esc leaves full screen.
+Alt+8 opens Controller. Alt+9 opens Live. Ctrl+R requests an early restore.
+Controller navigation uses the D-pad, A, B and the shoulder buttons. Hold Menu
+one second to leave the controller test. Navigation pauses during gameplay.
+
+Live > Benchmark can time one minute of gameplay. Repeat the same route at
+the same resolution. A dash means a reading is unavailable. FPS measures
+real frames from compatible logs. 2x generation needs about 30 real FPS to
+aim for 60 displayed frames. The app cannot verify displayed FPS or promise it.
+Live > Memory acts on your saved app list. Free VRAM targets only apps reporting
+dedicated GPU memory use. Windows and the driver decide how much to release.
+Live > Recovery can load graphics from a clean run. Use Save shareable report
+to review a short local text report. You decide whether to send it.
+
+UPDATES AND BACKUPS
+A gold message and Windows alert identify new launcher releases. Select
+Update first or press Alt+6. Run the official updater, then return here.
+Play unlocks when the installed version matches or exceeds the release.
+Offline checks ask whether to play with the installed copy. The app checks
+at startup, every 30 minutes while open and before play when needed.
+
+Keep the launcher and game closed when syncing changes. VODKA uses its own
+Install and restart prompt. Project Americas can auto-update on normal startup.
+LarpCity updates are manual. A blocked feed leaves the local install usable.
+Verified background downloads stay in KMode\Updates. An update ZIP does not
+replace an existing launcher. Save backups live in KMode\Save backups. Copy
+these somewhere safe before removing the app. Options > Undo last save
+restores unchanged files from the latest settings checkpoint.
+
+If PowerShell is restricted, the watcher, installer and LarpCity scripts may
+be unavailable. Check with the PC owner. The app does not change system policy.
+Close games and use Restore now before uninstalling. See README.md in the
+source project for recovery and removal. No game, saves, or third-party
+launchers are included with this independent utility.
+
+Created by Sheikh Mamoon Ijaz. See LICENSE and CREDITS.md.
+https://github.com/SheikhMamoonIjaz/gta-k-mode

@@ -1,0 +1,23 @@
+# Generated packages, private machine state and game data
+/build/
+/release/
+/KMode/
+/Backups/
+/profiles.json
+/paths.json
+/restore.json
+/*.flag
+*.log
+*.pid
+*.zip
+*.exe
+*.dll
+*.pdb
+*.tmp
+*.part
+*.ini
+*.csv
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini
