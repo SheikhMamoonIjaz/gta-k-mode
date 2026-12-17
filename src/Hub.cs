@@ -204,7 +204,7 @@ namespace Coast {
     notice.ToolTip="Open Updates to review the latest launcher versions.";
    }else Label(opt.AllSync?"Sync connected launchers before play.":"Sync this launcher before play.",230,711,13,muted);
    var btn=Btn("Save & sync",logicalWidth-390,685,144,46,()=>Apply(false),dim,fg,15);btn.ToolTip="Save your settings and update launcher files. Ctrl + S";
-   string go=new[]{"Play GTA 6","Open Americas","Play LarpCity"}[opt.Launcher];
+   string go=new[]{"Play GTA 6",opt.Runner==Sync.Community?"Play CNF":"Open Americas","Play LarpCity"}[opt.Launcher];
 
    bool running=ActiveRun();
    bool present=Sync.Ready(opt.Launcher);
@@ -217,7 +217,7 @@ namespace Coast {
    },tone,ink,16,tone);
    if(!running&&(Integrations.Installing||checkingPlay||maintenance&&Integrations.Read(opt.Launcher).Busy))primary.IsEnabled=false;
    PixelButton(primary,running?"View Live":Integrations.Installing?"Updating":checkingPlay?"Checking":maintenance?(Integrations.Read(opt.Launcher).CanStage?"Install now":opt.Launcher==2?"Releases":"Open updater"):required?"Update first":!present?"Find Apps":go,ink,2,true);
-   primary.ToolTip=running?"View running session":required?"Please update "+names[opt.Launcher]+" before playing.":!present?"Set up your launchers":opt.Launcher==0?"Start the game through VODKA Quick Play. Ctrl + Enter":opt.Launcher==2?"Start the game with the installed LarpCity runner.":"Open the launcher, then press Play there.";
+   primary.ToolTip=running?"View running session":required?"Please update "+names[opt.Launcher]+" before playing.":!present?"Set up your launchers":opt.Launcher==0?"Start the game through VODKA Quick Play. Ctrl + Enter":opt.Launcher==2?"Start the game with the installed LarpCity runner.":opt.Runner==Sync.Community?"Start Community through Americas.":"Open the launcher, then press Play there.";
   }
   void Home(){
    Hero(230,81,798,216);

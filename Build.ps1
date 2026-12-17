@@ -24,7 +24,7 @@ try{
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $release=Join-Path $PSScriptRoot 'release'
   $null=[IO.Directory]::CreateDirectory($release)
-  $zip=Join-Path $release 'GTA-K-Mode-3.2.0-Windows-x64.zip'
+  $zip=Join-Path $release 'GTA-K-Mode-3.2.1-Windows-x64.zip'
   $tmp=Join-Path $out ('package-'+[guid]::NewGuid().ToString('N')+'.zip')
   $file=[IO.Compression.ZipFile]::Open($tmp,'Create')
   try{

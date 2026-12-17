@@ -33,11 +33,11 @@ namespace Coast {
  public class Options {
   public int Launcher=0,Screen=0;
   public bool FullScreen=true,PreferVodka=true,FollowMain=false,CheckOfficial=true;
-  public bool Motion=true,Splash=true,Gamepad=true,Adaptive=true,Quiet=true,AutoInstall=false,AutoStage=false,AutoBackup=true,KeepLive=false;
+  public bool Motion=true,Splash=true,Gamepad=true,Adaptive=true,LazyStart=true,Quiet=true,AutoInstall=false,AutoStage=false,AutoBackup=true,KeepLive=false;
   public string Observed="",LastFailure="";
-  public bool Focus=false,AllSync=true,Confirm=true,Night=false,Minimize=true,Overlay=false,Intro=true,Async=true,Banner=false,Remember=true;
+  public bool Focus=false,AllSync=true,Confirm=true,Night=false,Minimize=true,Overlay=false,Intro=true,Async=true,Banner=true,Remember=true;
   public int Delay=5;
-  public string Skin="chalk",Prepare="full",Runner="xcl",Lang="en";
+  public string Skin="chalk",Prepare="balanced",Runner="xcl",Lang="en";
   public bool Weather=false,Rain=false,Triggers=true,Haptics=true;public bool AutoUpdate=false;public bool Recommended=true,Review=true,SeriesS=false,LCIntro=false;
   public Dictionary<string,bool> Selected=new Dictionary<string,bool>{{"ChatGPT",true},{"Chrome",true},{"Teams",true},{"Spotify",true},{"Discord",true},{"Edge",false},{"Firefox",false},{"Brave",false},{"Telegram",false},{"Slack",false}};
   public Dictionary<string,string> ConsoleMode=new Dictionary<string,string>(),RunnerGpu=new Dictionary<string,string>();
@@ -59,9 +59,16 @@ namespace Coast {
   public static string America=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AmericasLauncher","config.json");
   public static string[] IDs={"xcl","mandy","cgbj","revictory","leila","custom","custom2","custom3"};
   public static string[] Labels={"XCL","Mandy","CGBJ","ReVIctory","Leila","Custom 1","Custom 2","Custom 3"};
-  public static bool ValidRunner(string id){return id!=null&&Regex.IsMatch(id,@"^[a-zA-Z0-9._-]{0,64}$");}
+  public const string Community="cnf:community";
+  public static bool SupportsCommunity(){
+   Version version;
+   return Version.TryParse(Integrations.Current(1),out version)&&version>=new Version(3,4,7)&&
+    Ready(2)&&File.Exists(Path.Combine(L,"series-x.cmd"))&&File.Exists(Path.Combine(L,"series-s.cmd"))&&File.Exists(Path.Combine(L,"game-dir.txt"));
+  }
+  public static bool ValidRunner(string id){return id==Community||id!=null&&Regex.IsMatch(id,@"^[a-zA-Z0-9._-]{0,64}$");}
   public static List<KeyValuePair<string,string>> RunnerChoices(){
    var list=new List<KeyValuePair<string,string>>{new KeyValuePair<string,string>("","Use Americas selection")};
+   if(!Testing&&SupportsCommunity())list.Add(new KeyValuePair<string,string>(Community,"CNF / Community"));
    string file=Path.Combine(A,@"Data\runners.json");
    if(!Testing&&File.Exists(file)){
     try{
@@ -128,19 +135,25 @@ namespace Coast {
   public static string Update(string s,int index,Options opts){
    opts.Check();Profile p=opts.Current;
    if(index==0){
-    Regex pat=new Regex("(\"resolution\"\\s*:\\s*\")([^\"]*)(\")");
-    if(pat.Matches(s).Count!=1)throw new InvalidDataException("The launcher resolution could not be identified.");
-    s=pat.Replace(s,m=>m.Groups[1].Value+opts.Size+"\"");
-    foreach(var a in new Dictionary<string,object>{
-      {"weatherFix",opts.Weather},{"rainFix",opts.Rain},{"dsTriggers",opts.Triggers},{"dsHaptics",opts.Haptics},{"skipIntro",opts.Intro},{"autoMinimize",opts.Minimize},{"asyncCompute",opts.Async},{"subrenderWorkers",p.Workers},
-      {"vsync",p.Vertical},{"allowTearing",!p.Vertical},{"perfOverlay",!opts.Quiet&&opts.Overlay},{"hidePipelineBanner",opts.Quiet||!opts.Banner},
-      {"prepareMode",opts.Prepare},{"rememberWindowState",opts.Remember},{"preset",opts.Skin}
-    })s=SetJson(s,a.Key,a.Value);
-    if(p.Ray!="keep")s=SetJson(s,"rt","hardware");
     var j=json.Deserialize<Dictionary<string,object>>(s);
+    if(!j.ContainsKey("launch")||!j.ContainsKey("theme"))throw new InvalidDataException("Check your VODKA launcher settings.");
     var launch=(Dictionary<string,object>)j["launch"];
-    if((string)launch["resolution"]!=opts.Size)throw new InvalidDataException("Resolution did not validate.");
-    return s;
+    var theme=(Dictionary<string,object>)j["theme"];
+    bool changed=false;
+    Action<Dictionary<string,object>,string,object> set=(section,key,value)=>{
+     if(!section.ContainsKey(key))throw new InvalidDataException("VODKA settings are missing "+key+". Read settings before saving.");
+     if(!Object.Equals(section[key],value)){section[key]=value;changed=true;}
+    };
+    foreach(var a in new Dictionary<string,object>{
+      {"resolution",opts.Size},{"weatherFix",opts.Weather},{"rainFix",opts.Rain},{"dsTriggers",opts.Triggers},{"dsHaptics",opts.Haptics},
+      {"skipIntro",opts.Intro},{"autoMinimize",opts.Minimize},{"asyncCompute",opts.Async},{"subrenderWorkers",p.Workers},
+      {"vsync",p.Vertical},{"allowTearing",!p.Vertical},{"perfOverlay",!opts.Quiet&&opts.Overlay},{"hidePipelineBanner",!opts.Banner},
+      {"prepareMode",opts.Prepare}
+    })set(launch,a.Key,a.Value);
+    if(launch.ContainsKey("lazyPipelines"))set(launch,"lazyPipelines",opts.LazyStart);
+    if(p.Ray!="keep")set(launch,"rt","hardware");
+    set(j,"rememberWindowState",opts.Remember);set(theme,"preset",opts.Skin);
+    return changed?json.Serialize(j):s;
    }
    if(index==2)return SetIni(SetIni(s,"frame_rate",p.Cap.ToString()),"stream_budget",p.Budget);
    if(index==1){
@@ -205,7 +218,7 @@ namespace Coast {
     if(l.ContainsKey("rt"))p.Ray="hardware";p.Preset="Custom";
     p.Vertical=(bool)l["vsync"];p.Workers=Convert.ToInt32(l["subrenderWorkers"]);
     opts.Weather=(bool)l["weatherFix"];opts.Rain=(bool)l["rainFix"];opts.Triggers=(bool)l["dsTriggers"];opts.Haptics=(bool)l["dsHaptics"];opts.Intro=(bool)l["skipIntro"];opts.Minimize=(bool)l["autoMinimize"];opts.Overlay=(bool)l["perfOverlay"];opts.Banner=!(bool)l["hidePipelineBanner"];opts.Async=(bool)l["asyncCompute"];
-    opts.Prepare=(string)l["prepareMode"];opts.Remember=(bool)j["rememberWindowState"];
+    opts.LazyStart=l.ContainsKey("lazyPipelines")&&(bool)l["lazyPipelines"];opts.Prepare=(string)l["prepareMode"];opts.Remember=(bool)j["rememberWindowState"];
     opts.Skin=(string)((Dictionary<string,object>)j["theme"])["preset"];
    }else{
     p.Detail.Clear();foreach(var d in DetailList())if(d.Values.Contains(d.Current))p.Detail[d.Key]=d.Current;
@@ -276,11 +289,6 @@ namespace Coast {
   static string Optional(string source,string key,string fallback){
    return Regex.IsMatch(source,@"(?im)^[ \t]*"+Regex.Escape(key)+@"\s*=")?Value(source,key):fallback;
   }
-  static string SetJson(string source,string key,object value){
-   Regex r=new Regex("(\""+Regex.Escape(key)+"\"\\s*:\\s*)(?:true|false|[0-9]+|\"[^\"\\\\]*\")");
-   if(r.Matches(source).Count!=1)throw new InvalidDataException("The launcher has an unexpected "+key+" setting. Keep the existing settings and check the launcher version.");
-   return r.Replace(source,m=>m.Groups[1].Value+json.Serialize(value));
-  }
   static Dictionary<string,object> Block(Dictionary<string,object> j,string k){
    if(!j.ContainsKey(k))j[k]=new Dictionary<string,object>();return (Dictionary<string,object>)j[k];
   }
@@ -290,6 +298,9 @@ namespace Coast {
    if(j.ContainsKey("AutoUpdate"))o.AutoUpdate=(bool)j["AutoUpdate"];
    if(j.ContainsKey("Language"))o.Lang=(string)j["Language"];
    if(j.ContainsKey("SelectedRunnerId")){string id=j["SelectedRunnerId"] as string;o.Runner=RunnerChoices().Any(c=>c.Key==id)?id:"";}
+   if(j.ContainsKey("OneClickRunnerId")&&Convert.ToString(j["OneClickRunnerId"])==Community&&SupportsCommunity()){
+    o.Runner=Community;o.SeriesS=j.ContainsKey("OneClickCnfConsole")&&Convert.ToString(j["OneClickCnfConsole"])=="s";
+   }
    if(j.ContainsKey("UseRecommended"))o.Recommended=(bool)j["UseRecommended"];
    if(j.ContainsKey("ReviewBeforeBuild"))o.Review=(bool)j["ReviewBeforeBuild"];
    foreach(var id in IDs){
@@ -305,7 +316,19 @@ namespace Coast {
    if(!j.ContainsKey("GameFolder")||String.IsNullOrWhiteSpace((string)j["GameFolder"]))j["GameFolder"]=gd??"";
    if(!j.ContainsKey("GameExe")||String.IsNullOrWhiteSpace((string)j["GameExe"]))j["GameExe"]=String.IsNullOrEmpty(gd)?"":gx;
    bool selected=o.Runner!=""&&RunnerChoices().Any(x=>x.Key==o.Runner);
-   if(selected)j["SelectedRunnerId"]=o.Runner;
+   if(o.Runner==Community){
+    if(!selected)throw new IOException("Connect LarpCity and Americas 3.4.7 or later before using CNF.");
+    CheckPath();
+    if(j.ContainsKey("CnfCommunityFolder")&&!String.Equals(Convert.ToString(j["CnfCommunityFolder"]),L,StringComparison.OrdinalIgnoreCase))j.Remove("CnfCommunityTag");
+    j["CnfSelected"]="Community";j["CnfCommunityFolder"]=L;
+    string build=File.ReadLines(Path.Combine(L,"BUILD.txt")).FirstOrDefault()??"";
+    if(build.Contains("Windows NVIDIA"))j["CnfCommunityPlatform"]="Windows-Nvidia";
+    else if(build.Contains("Windows AMD"))j["CnfCommunityPlatform"]="Windows-Amd";
+    j["OneClickRunnerId"]=Community;j["OneClickCnfConsole"]=o.SeriesS?"s":"x";
+   }else if(selected){
+    j["SelectedRunnerId"]=o.Runner;
+    if(j.ContainsKey("OneClickRunnerId")&&Convert.ToString(j["OneClickRunnerId"])==Community)j["OneClickRunnerId"]=o.Runner;
+   }
    j["Language"]=o.Lang;j["UseRecommended"]=o.Recommended;j["ReviewBeforeBuild"]=o.Review;
    foreach(var item in o.ConsoleMode)if(IDs.Contains(item.Key))Block(j,"ConsoleMode")[item.Key]=item.Value;
    foreach(var item in o.RunnerGpu)if(IDs.Contains(item.Key)&&item.Key!="xcl"&&item.Key!="leila")Block(j,"RunnerGpu")[item.Key]=item.Value;
@@ -333,7 +356,7 @@ namespace Coast {
   public static List<Change> Plan(Options o,int target){
    o.Check();var list=new List<Change>();
    for(int i=0;i<6;i++){
-    if(i<5&&target!=-1&&target!=(i<2?0:i<4?2:1))continue;
+    if(i<5&&target!=-1&&target!=(i<2?0:i<4?2:1)&&!(target==1&&o.Runner==Community&&(i==2||i==3)))continue;
     if(!Testing&&i<5){
      int n=i<2?0:i<4?2:1;
      if(!Ready(n)){
@@ -435,6 +458,11 @@ namespace Coast {
    }else{
     if(i==0)Official.CheckGame();
     var p=i==0?Official.Request(true):new ProcessStartInfo(Targets[i]){WorkingDirectory=Path.GetDirectoryName(Targets[i]),UseShellExecute=false};
+    if(i==0&&o.Banner)p.EnvironmentVariables["LARP_PIPELINE_BANNER"]="startup";
+    if(i==1&&o.Runner==Community){
+     if(!SupportsCommunity())throw new IOException("Check the Americas and LarpCity installation folders.");
+     CheckPath();p.Arguments="--play cnf-community --console "+(o.SeriesS?"s":"x")+" --exit-on-close";
+    }
     if(i==1&&o.Quiet)p.EnvironmentVariables["LARP_PERF_OVERLAY"]="0";
     using(var process=Process.Start(p)){if(process==null)throw new IOException("Windows could not start the launcher.");Helper("--session "+(i==1?"americas-":"")+process.Id).Dispose();}
    }

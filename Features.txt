@@ -1,4 +1,10 @@
-GTA K MODE    /    3.2.0
+GTA K MODE    /    3.2.1
+
+NEW IN 3.2.1
+Startup progress is separate from Quiet gameplay.
+Lighter startup prioritizes the pipelines needed to start playing.
+CNF / Community links Project Americas Quick Play to LarpCity.
+VODKA settings sync preserves other named profiles.
 
 NEW IN 3.2
 In-app update notices and verified installs for VODKA and Project Americas.

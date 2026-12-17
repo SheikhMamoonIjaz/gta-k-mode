@@ -1,4 +1,4 @@
-GTA K MODE    /    3.2.0    /    Windows x64
+GTA K MODE    /    3.2.1    /    Windows x64
 
 FIRST DRIVE
 1. Extract the entire ZIP. Double-click GTA K Mode Setup.exe for a desktop
@@ -12,15 +12,24 @@ FIRST DRIVE
    future installs, enable Install updates automatically and save.
    LarpCity uses manual updates. A blocked feed keeps your current copy.
 4. Choose your display, then Graphics. Quiet gameplay hides VODKA advice,
-   stats and shader banners. It asks LARP runners to hide the startup panel.
+   stats and warnings. Startup progress is a separate launcher setting.
    Windows and third-party alerts have separate controls.
 5. Normal leaves apps and networking alone. K Mode can close selected
    windows and disconnect Wi-Fi after gameplay begins. Save your work
    first. Apps can refuse to close, prompt to save, or stay in the tray.
    Some tabs, files and interrupted transfers need manual attention.
 6. Use Save & sync. Launch from GTA K Mode for automatic session management.
-   VODKA uses Quick Play. Choose a runner inside Project Americas.
+   VODKA uses Quick Play. To connect Community, open Launchers, select
+   Project Americas and choose CNF / Community. Save to link your LarpCity
+   folder in Americas 3.4.7 or later. Americas uses its own startup script.
    LarpCity starts directly. Custom user.ps1 hooks are skipped.
+
+DARK LOADING SCREEN
+Choose Launchers > VODKA > Startup & style. Enable Startup progress and
+Lighter startup. If a Player prompt is visible, confirm your player using
+the controller or the key shown. A second pipeline pass can follow the
+loading images. Let it complete. Keep your existing shader cache.
+If needed, run Prepare Shaders in VODKA with the game closed.
 
 DURING AND AFTER PLAY
 The hub closes by default. A native session helper records supported metrics

@@ -84,9 +84,10 @@ namespace Coast {
     Toggle("Minimize on play","Hide VODKA during play",230,452,382,opt.Minimize,v=>opt.Minimize=v);
     Toggle("Remember window","Keep the last size and position",646,269,382,opt.Remember,v=>opt.Remember=v);
     Toggle("Performance overlay","Unlock in Graphics → Quiet gameplay",646,330,382,!opt.Quiet&&opt.Overlay,v=>opt.Overlay=v,!opt.Quiet);
-    Toggle("Shader progress","Unlock in Graphics → Quiet gameplay",646,391,382,!opt.Quiet&&opt.Banner,v=>opt.Banner=v,!opt.Quiet);
+    Toggle("Startup progress","Show pipeline work while loading",646,391,382,opt.Banner,v=>opt.Banner=v);
     Toggle("Parallel graphics work","Let the GPU handle tasks together",646,452,382,opt.Async,v=>opt.Async=v);
-    Wrap("Choose Full to prepare more shaders before play. Keep the window open while preparation runs.",230,538,798);
+    Toggle("Lighter startup","Load priority pipelines first on low RAM",230,524,382,opt.LazyStart,v=>opt.LazyStart=v);
+    Wrap("Balanced prepares previously used graphics. Lighter startup can shift some work to the first visit.",646,527,372,13);
    }else{
     if(sub==3){Extras(true);return;}
     Toggle("Adaptive triggers","For supported DualSense controllers",230,286,382,opt.Triggers,v=>opt.Triggers=v);
@@ -103,7 +104,9 @@ namespace Coast {
    bool legacy=Sync.IDs.Contains(id);
    Cycle("Runner","Installed list",230,229,382,choices.Select(c=>c.Value).ToArray(),selected,i=>opt.Runner=choices[i].Key,true);
    Cycle("Language","Launcher text",646,229,382,new[]{"English","Spanish","French","Russian","Turkish"},Array.IndexOf(Sync.Langs,opt.Lang),i=>opt.Lang=Sync.Langs[i],true);
-   if(legacy&&id!="leila"){
+   if(id==Sync.Community){
+    Toggle("Use Series S","Off starts Series X with Community",230,309,382,opt.SeriesS,b=>opt.SeriesS=b);
+   }else if(legacy&&id!="leila"){
     Cycle("Console","Runner preset",230,309,382,new[]{"Off","Series X","Series S"},Array.IndexOf(new[]{"off","x","s"},opt.Console()),i=>opt.ConsoleMode[id]=new[]{"off","x","s"}[i]);
    }else Wrap("Choose the console inside Americas.",230,325,365);
    Toggle("Review before building","Show a summary in Americas",646,309,382,opt.Review,v=>opt.Review=v,id!="leila");
@@ -113,7 +116,7 @@ namespace Coast {
    Toggle("Recommended options","Let the runner choose its defaults",646,388,382,opt.Recommended,v=>opt.Recommended=v,id!="leila");
    Toggle("Auto update","Let Americas update itself when opened",230,474,382,opt.AutoUpdate,v=>opt.AutoUpdate=v);
    Label("First play in Project Americas",647,469,15,gold,true);
-   Wrap("Finish setup for your chosen runner in Americas. Check the resolution in that runner.",647,495,372);
+   Wrap(id==Sync.Community?"Quick Play uses your LarpCity folder and the same display preset. The publisher runs its own launch script.":"Finish setup for your chosen runner in Americas. Check the resolution in that runner.",647,495,372);
   }
   void Larp(){
    var p=opt.Current;

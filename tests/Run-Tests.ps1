@@ -6,7 +6,7 @@ $repo=Split-Path -Parent $PSScriptRoot
 $dist=Join-Path $repo 'build'
 $ps=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
 & "$repo\Build.ps1"
-foreach($script in 'IntegrationTests','Session.Tests','Telemetry.Tests'){
+foreach($script in 'IntegrationTests','Startup.Tests','Session.Tests','Telemetry.Tests'){
  $more=@()
  if($Network -and $script -eq 'IntegrationTests'){$more=@('-Network')}
  & $ps -NoProfile -File "$PSScriptRoot\$script.ps1" @more

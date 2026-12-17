@@ -95,7 +95,7 @@ namespace Coast {
   string InstalledList(){return String.Join("/",Enumerable.Range(0,3).Select(Integrations.Current));}
   bool Upgrade{get{return Enumerable.Range(0,3).Any(i=>Integrations.Read(i).Update);}}
   string LauncherLine(int i){
-   var item=Integrations.Read(i);return !item.Found?"Set up in Updates":(item.Installed==""?"Local":"v"+item.Installed)+"  ·  "+(item.Update?"Update ready":i==0?"Quick Play":i==1?"Open app":"Play directly");
+   var item=Integrations.Read(i);return !item.Found?"Set up in Updates":(item.Installed==""?"Local":"v"+item.Installed)+"  ·  "+(item.Update?"Update ready":i==0?"Quick Play":i==1?(opt.Runner==Sync.Community?"CNF Quick Play":"Open app"):"Play directly");
   }
   void ReturnFromWorker(Action a){
    if(!Dispatcher.HasShutdownStarted)try{Dispatcher.BeginInvoke(new Action(()=>{if(IsLoaded)a();}));}catch{}
