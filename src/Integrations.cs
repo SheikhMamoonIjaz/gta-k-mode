@@ -31,8 +31,8 @@ namespace Coast {
   static readonly string[] Repos={"skuza-oss/vodka","isaac-btw/AmericasLauncher","larpcity/larp"};
   static readonly string[] Buttons={"Open VODKA","Open Americas","Release page"};
   static readonly string[] Tips={
-   "Use Updates in VODKA to approve installation. VODKA verifies its own download.",
-   "Open Americas to check for updates. Enable Auto update to install them on startup.",
+   "Quick Play uses your installed VODKA version. Quiet gameplay is under Graphics.",
+   "Project Americas manages its own game runners and display settings.",
    "LarpCity publishes manual update packages. Check the publisher’s release notes before updating."
   };
   static readonly string[] KeysForFolder={"VODKA","AmericasLauncher","LarpCity"};
@@ -128,7 +128,7 @@ namespace Coast {
    Validate(i);
    var dir=ValidateFolder(i,folder);
    if(dir=="")throw new IOException("Select the "+Names[i]+" installation folder containing "+new[]{"vodka-launcher.exe and vodka.exe.","AmericasLauncher.exe and Data\\runners.json.","BUILD.txt and the bin folder."}[i]);
-   if(Sync.InGame())throw new IOException("Finish the current session before switching launcher folders.");
+   if(Installing||Sync.Armed()||Sync.InGame())throw new IOException("Finish the current session before switching launcher folders.");
    lock(Gate){
     string previous=Locations[i];Locations[i]=dir;
     try{ApplyPaths();}catch{Locations[i]=previous;throw;}
@@ -236,7 +236,7 @@ namespace Coast {
     ReleaseSource=Repos[i],ReleaseUrl=BaseUrl(i)+(latest==""?"latest":"tag/"+c.Tag),
     Checked=c.At==0?"Never":new DateTime(c.At,DateTimeKind.Utc).ToLocalTime().ToString("g"),
     Busy=busy,ActiveAutoUpdate=auto,CanStage=eligible,Staged=complete,StagePath=complete?staged:"",
-    StageStatus=complete?"Verified ZIP saved":progress!=""?progress:eligible?"Download ZIP":i==2?"Manual updates":"No package pending"};
+    StageStatus=progress!=""?progress:complete?"Verified ZIP saved":eligible?"Download ZIP":i==2?"Manual updates":"No package pending"};
   }
 
   // Metadata is retrieved from the publisher's GitHub feed. Asset URLs are
@@ -249,7 +249,7 @@ namespace Coast {
        !(asset?new[]{"github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"}.Contains(next.Host):next.Host=="api.github.com"))
       throw new InvalidDataException("Unknown release host.");
     var request=(HttpWebRequest)WebRequest.Create(next);
-    request.UserAgent="GTA-K-Mode/3.0";request.Accept=asset?"application/octet-stream":"application/vnd.github+json";
+    request.UserAgent="GTA-K-Mode/3.2";request.Accept=asset?"application/octet-stream":"application/vnd.github+json";
     request.AllowAutoRedirect=false;request.Timeout=10000;request.ReadWriteTimeout=12000;request.KeepAlive=false;
     var response=(HttpWebResponse)request.GetResponse();
     if(response.StatusCode==HttpStatusCode.OK)return response;
@@ -295,7 +295,7 @@ namespace Coast {
    }
   }
   static bool Playing(){
-   if(Sync.InGame())return true;
+   if(Sync.InGame()||Sync.Armed())return true;
    foreach(string name in new[]{"game_scarlett_master","victory","gta6rt","xcl","leila"}){
     var processes=Process.GetProcessesByName(name);
     foreach(var process in processes)process.Dispose();

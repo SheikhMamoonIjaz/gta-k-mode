@@ -83,8 +83,8 @@ namespace Coast {
     Toggle("Skip intro","Get to the menu sooner",230,391,382,opt.Intro,v=>opt.Intro=v);
     Toggle("Minimize on play","Hide VODKA during play",230,452,382,opt.Minimize,v=>opt.Minimize=v);
     Toggle("Remember window","Keep the last size and position",646,269,382,opt.Remember,v=>opt.Remember=v);
-    Toggle("Performance overlay","Show VODKA’s performance numbers",646,330,382,opt.Overlay,v=>opt.Overlay=v);
-    Toggle("Shader progress","Show the preparation banner",646,391,382,opt.Banner,v=>opt.Banner=v);
+    Toggle("Performance overlay","Unlock in Graphics → Quiet gameplay",646,330,382,!opt.Quiet&&opt.Overlay,v=>opt.Overlay=v,!opt.Quiet);
+    Toggle("Shader progress","Unlock in Graphics → Quiet gameplay",646,391,382,!opt.Quiet&&opt.Banner,v=>opt.Banner=v,!opt.Quiet);
     Toggle("Parallel graphics work","Let the GPU handle tasks together",646,452,382,opt.Async,v=>opt.Async=v);
     Wrap("Choose Full to prepare more shaders before play. Keep the window open while preparation runs.",230,538,798);
    }else{
@@ -97,16 +97,19 @@ namespace Coast {
    }
   }
   void Americas(){
-   string id=opt.Runner;
-   Cycle("Runner","Runs the game",230,229,382,Sync.Labels,Array.IndexOf(Sync.IDs,id),i=>{opt.Runner=Sync.IDs[i];if(opt.Runner!="xcl"&&opt.Runner!="leila"&&!opt.RunnerGpu.ContainsKey(opt.Runner))opt.RunnerGpu[opt.Runner]="nvidia";},true);
+   var choices=Sync.RunnerChoices();
+   int selected=Math.Max(0,choices.FindIndex(c=>c.Key==opt.Runner));
+   string id=choices[selected].Key;
+   bool legacy=Sync.IDs.Contains(id);
+   Cycle("Runner","Installed list",230,229,382,choices.Select(c=>c.Value).ToArray(),selected,i=>opt.Runner=choices[i].Key,true);
    Cycle("Language","Launcher text",646,229,382,new[]{"English","Spanish","French","Russian","Turkish"},Array.IndexOf(Sync.Langs,opt.Lang),i=>opt.Lang=Sync.Langs[i],true);
-   if(id!="leila"){
+   if(legacy&&id!="leila"){
     Cycle("Console","Runner preset",230,309,382,new[]{"Off","Series X","Series S"},Array.IndexOf(new[]{"off","x","s"},opt.Console()),i=>opt.ConsoleMode[id]=new[]{"off","x","s"}[i]);
-   }else Wrap("Leila uses its own console settings.",230,325,365);
+   }else Wrap("Choose the console inside Americas.",230,325,365);
    Toggle("Review before building","Show a summary in Americas",646,309,382,opt.Review,v=>opt.Review=v,id!="leila");
-   if(id!="leila"&&id!="xcl"){
-    Cycle("Graphics card","Use NVIDIA on this laptop",230,388,382,new[]{"Off","NVIDIA","AMD"},Array.IndexOf(new[]{"off","nvidia","amd"},opt.GPU()),i=>opt.RunnerGpu[id]=new[]{"off","nvidia","amd"}[i]);
-   }else Wrap(Sync.Labels[Array.IndexOf(Sync.IDs,id)]+" handles graphics card selection.",230,406,375);
+   if(legacy&&id!="leila"&&id!="xcl"){
+    Cycle("Graphics card","For this runner",230,388,382,new[]{"Off","NVIDIA","AMD"},Array.IndexOf(new[]{"off","nvidia","amd"},opt.GPU()),i=>opt.RunnerGpu[id]=new[]{"off","nvidia","amd"}[i]);
+   }else Wrap("Americas handles graphics card selection.",230,406,375);
    Toggle("Recommended options","Let the runner choose its defaults",646,388,382,opt.Recommended,v=>opt.Recommended=v,id!="leila");
    Toggle("Auto update","Let Americas update itself when opened",230,474,382,opt.AutoUpdate,v=>opt.AutoUpdate=v);
    Label("First play in Project Americas",647,469,15,gold,true);
@@ -185,7 +188,7 @@ namespace Coast {
    var m=Regex.Match(report,pattern,RegexOptions.Multiline);return m.Success?m.Groups[1].Value:fallback;
   }
   void Sessions(){
-   Start("SESSIONS","Compare real frames measured during gameplay. DLSS checks are snapshots of frame generation.");
+   Start("SESSIONS","Compare real frames measured during gameplay. Hardware warnings stay in the post-game report.");
    var files=Reports();
    Btn("Refresh",916,82,112,36,()=>{session=0;Draw();});
    if(files.Length==0){Tip(207,102,"Your first drive","Play a supported session and exit the game. Return here to see the summary.");return;}
@@ -252,13 +255,13 @@ namespace Coast {
    Wrap("Save only keeps changes in GTA K Mode. Sync writes them to launcher files. Undo restores the previous saved version if the files are still unchanged.",230,567,796);
    Btn("See what’s new  →",230,616,191,33,()=>Process.Start(new ProcessStartInfo(assets+"Features.txt"){UseShellExecute=true}),panel,accent);
    Btn("Recover last good settings",436,616,261,33,Recover,dim,fg);
-   Btn("Credits  /  3.1",820,616,208,33,()=>Warn("GTA K Mode 3.1.0\nCreated by Sheikh Mamoon Ijaz (@SheikhMamoonIjaz)\n\nLauncher projects\nVODKA   /   skuza-oss and contributors\nAmericas Launcher   /   isaac-btw and contributors\nLarpCity   /   larpcity and contributors\n\nOriginal GTA K Mode code and artwork are available under the MIT license. See CREDITS.md and LICENSE in the app folder.\n\ngithub.com/SheikhMamoonIjaz/gta-k-mode"),dim,fg);
+   Btn("Credits  /  3.2",820,616,208,33,()=>Warn("GTA K Mode 3.2.0\nCreated by Sheikh Mamoon Ijaz (@SheikhMamoonIjaz)\n\nLauncher projects\nVODKA   /   skuza-oss and contributors\nAmericas Launcher   /   isaac-btw and contributors\nLarpCity   /   larpcity and contributors\n\nOriginal GTA K Mode code and artwork are available under the MIT license. See CREDITS.md and LICENSE in the app folder.\n\ngithub.com/SheikhMamoonIjaz/gta-k-mode"),dim,fg);
   }
   void Guide(){
    Start("QUICK GUIDE","F1 opens this guide. Press F11 for full screen and Esc to return to a window.");
    Tabs(230,164,803,new[]{"First drive","Picture tips","Launchers","Shortcuts","Live tools"},guide,i=>{guide=i;Draw();});
    string[][] tips={
-    new[]{"Pick a launcher","Play GTA 6 uses VODKA Quick Play. If you see Update first, open the updater, finish installation and return here.",
+    new[]{"Pick a launcher","Play GTA 6 uses VODKA Quick Play. If you see Update first, choose Install now in Updates or use the publisher’s updater.",
     "Choose your screen","Auto detect checks active screens. Prefer the 1440p monitor, follow your main display or choose a profile manually.",
     "Pick Normal or K Mode","Normal keeps your apps and internet. K Mode closes selected windows after the game starts. Save work first.",
     "Use the highlighted launch button","Your settings sync first. After you quit, check Sessions for real FPS. Restore now brings apps and Wi-Fi back early."},

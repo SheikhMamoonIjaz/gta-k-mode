@@ -4,6 +4,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Collections.Generic;
 using System.Threading;
 using System.Reflection;
 using System.Web.Script.Serialization;
@@ -13,6 +14,7 @@ namespace Coast {
   public static string V,L,A,America;
   public static string[] Targets{get{return new[]{Path.Combine(V,"vodka-launcher.exe"),Path.Combine(A,"AmericasLauncher.exe"),Path.Combine(L,"bin","launch.ps1")};}}
   public static bool Game;
+  public static bool Armed(){return false;}
   public static bool InGame(){return Game;}
   public static bool Running(string file){return false;}
   public static void Put(string file,byte[] bytes){
@@ -100,6 +102,19 @@ namespace Coast {
      Assert(ok==(entryName=="AmericasLauncher.exe")&&!File.Exists(Path.Combine(root,"outside.txt")),"archive check "+entryName);
     }
    }
+   Assert(Integrations.Allowed(0,@"shader-replace\nvidia-od\0123456789abcdef.compute.dxil")&&
+    !Integrations.Allowed(0,@"shader-replace\extra.exe")&&!Integrations.Allowed(0,@"data\save")&&
+    !Integrations.Allowed(1,@"Data\config.json")&&!Integrations.Allowed(2,"larp.exe"),"strict update file list");
+   var batch=new Dictionary<string,string>{{"old",Path.Combine(a,"AmericasLauncher.exe")},{"new",Path.Combine(a,@"Data\runners.json")},{"obsolete",null}};
+   Touch(a,"old","prior");Touch(a,"obsolete","prior shader");
+   bool rolled=false;
+   try{FileBatch.Apply(a,Path.Combine(root,"backup-failed"),batch,()=>{},()=>{throw new IOException("test");});}
+   catch(IOException ex){rolled=ex.Message=="test";}
+   Assert(rolled&&!File.Exists(Path.Combine(a,"new"))&&File.ReadAllText(Path.Combine(a,"old"))=="prior"&&File.ReadAllText(Path.Combine(a,"obsolete"))=="prior shader","rollback on failed version verification");
+   FileBatch.Apply(a,Path.Combine(root,"backup-ok"),batch,()=>{},()=>{});
+   Assert(File.Exists(Path.Combine(a,"new"))&&!File.Exists(Path.Combine(a,"obsolete"))&&File.Exists(Path.Combine(root,@"backup-ok\complete.txt")),"verified file replacement and backup");
+   bool escaped=false;try{FileBatch.Local(a,@"..\escape");}catch(IOException){escaped=true;}
+   Assert(escaped,"reject installation outside launcher directory");
    if(args.Length==1&&args[0]=="--network"){
     Check(true);for(int i=0;i<3;i++){var info=Integrations.Read(i);Console.WriteLine(info.Name+" "+info.Status+" "+info.Latest+" "+info.ReleaseUrl);}
    }

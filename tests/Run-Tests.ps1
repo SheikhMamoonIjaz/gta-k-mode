@@ -6,7 +6,7 @@ $repo=Split-Path -Parent $PSScriptRoot
 $dist=Join-Path $repo 'build'
 $ps=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
 & "$repo\Build.ps1"
-foreach($script in 'IntegrationTests','Verify-Watcher','Cleanup.Tests','Telemetry.Tests'){
+foreach($script in 'IntegrationTests','Session.Tests','Telemetry.Tests'){
  $more=@()
  if($Network -and $script -eq 'IntegrationTests'){$more=@('-Network')}
  & $ps -NoProfile -File "$PSScriptRoot\$script.ps1" @more
@@ -17,7 +17,7 @@ foreach($flag in '--verify','--empty-preview','--preview'){
  if($LASTEXITCODE -ne 0){throw "Failed $flag. See build\KMode\ui-error.log"}
  "Passed $flag"
 }
-foreach($file in 'Play','Windowed','Graphics','Launchers','Updates','Intro','Live','Memory','Recovery','Benchmark','Controller','NoSetup'){
+foreach($file in 'Play','Windowed','Graphics','Launchers','Updates','UpdateNotice','AmericasRunner','Intro','Live','Memory','Recovery','Benchmark','Controller','NoSetup'){
  if(![IO.File]::Exists("$dist\KMode\$file.png")){throw "Missing rendering of $file"}
 }
 'All checks passed. Review build\KMode for page renders.'

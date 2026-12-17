@@ -26,7 +26,8 @@ namespace KModeMonitor {
    if(crash){
     issue="Unexpected exit";tip="Review the last error. Restore a known good profile before trying again.";
    }else if(thermal){
-    issue="GPU thermal limit";tip="Heat limiting was reported. Check the cooling vents and reduce graphics load.";
+    issue="GPU thermal limit";tip="A thermal limit was reported. Check the cooling vents.";
+    if(ramFree>=0&&ramFree<1024){issue+=" and low RAM";tip+=" Free RAM also fell below 1 GB. Close unused apps before the next drive.";}
    }else if(temp>=85){
     issue="GPU running warm";tip="Keep the vents clear and check for performance drops as temperature rises.";
    }else if(ramFree>=0&&ramFree<1024){
@@ -353,7 +354,9 @@ namespace KModeMonitor {
     }
    }catch{}
   }
+  readonly List<Interval> intervals=new List<Interval>();
   void Add(Interval i){
+   intervals.Add(i);
    all.Add(i);history.Enqueue(Math.Round(i.Fps,1));if(history.Count>36)history.Dequeue();
    if(bench!=null&&i.stamp>=bench.started&&i.stamp<=bench.started.AddSeconds(60))bench.Add(i);
   }
@@ -402,11 +405,26 @@ namespace KModeMonitor {
     s.error="Abnormal process exit";
     s.fix="Review the log and try a known good profile. A forced close can also cause this result.";
    }
-   if(s.seconds>=120&&s.samples>=12&&exit==0&&!crash&&s.error==""&&settings!=null){
+   if(s.seconds>=120&&s.samples>=12&&exit==0&&!crash&&!s.thermal&&(s.ramFree<0||s.ramFree>=512)&&s.error==""&&settings!=null){
     Program.Write(outdir,"last-good.json",settings);
    }
    Program.Save(outdir,"last-run.json",s);
    Program.Save(Path.Combine(outdir,"Sessions"),started.ToLocalTime().ToString("yyyyMMdd-HHmmss")+".json",s);
+   var name=started.ToLocalTime().ToString("yyyyMMdd-HHmmss");
+   var folder=Path.Combine(outdir,"Sessions");
+   var summary=new StringBuilder();
+   summary.AppendLine(started.ToLocalTime().ToString("yyyy-MM-dd HH:mm")+" gameplay starting "+reader.runner);
+   if(intervals.Count>0){
+    summary.AppendLine(s.fps.ToString("0.0")+" real FPS over "+(intervals.Sum(i=>(double)i.us)/1000000).ToString("0.0")+" seconds.");
+    summary.AppendLine("Intervals ranged from "+intervals.Min(i=>i.Fps).ToString("0.0")+" to "+intervals.Max(i=>i.Fps).ToString("0.0")+" real FPS. "+s.near+" of "+s.samples+" averaged at least 29.5 FPS.");
+    summary.AppendLine("Below 25 real FPS in "+s.slow+" samples. At least one 100 ms frame in "+s.hitches+" of "+s.samples+" samples.");
+    Program.Write(folder,name+".csv","utc,real_fps,p95_ms,worst_ms\r\n"+String.Join("\r\n",intervals.Select(i=>String.Format(CultureInfo.InvariantCulture,"{0:o},{1:F2},{2:F2},{3:F2}",i.stamp,i.Fps,i.p95,i.worst))));
+   }else summary.AppendLine("This runner did not report frame intervals.");
+   if(s.ramFree>=0)summary.AppendLine("Lowest free system RAM was "+s.ramFree.ToString("0")+" MiB.");
+   if(s.screen!="")summary.AppendLine("Output "+s.screen+".");
+   summary.AppendLine(s.issue+"   "+s.tip);
+   Program.Write(folder,name+".txt",summary.ToString());
+   Program.Write(Path.GetDirectoryName(outdir),"Latest gameplay.txt",summary.ToString());
    return s;
   }
  }
@@ -463,43 +481,27 @@ namespace KModeMonitor {
   static extern Microsoft.Win32.SafeHandles.SafeProcessHandle OpenProcess(uint rights,bool inherit,int id);
   [DllImport("kernel32.dll",SetLastError=true)]
   static extern bool GetExitCodeProcess(Microsoft.Win32.SafeHandles.SafeProcessHandle handle,out uint code);
-  static int Run(int pid,long tick,int parent){
-   using(var exitHandle=OpenProcess(0x1000,false,pid))
-   using(var launcher=Process.GetProcessById(parent))
-   using(var target=Process.GetProcessById(pid)){
-    if(target.SessionId!=launcher.SessionId||target.StartTime.ToUniversalTime().Ticks!=tick||target.HasExited||launcher.HasExited)return 3;
+  internal static void Observe(Process target,Action tick){
+   using(var exitHandle=OpenProcess(0x1000,false,target.Id)){
     var runner=target.ProcessName.ToLowerInvariant();
-    if(!new[]{"vodka","larp","victory","xcl","gta6rt","leila","game_scarlett_master"}.Contains(runner))return 4;
-    bool owner;
-    using(var gate=new Mutex(true,@"Local\GTAKMode.Run."+pid+"."+tick,out owner)){
-     if(!owner)return 0;
-     var session=new Session(Root,runner,Resolve(runner),new DateTime(tick,DateTimeKind.Utc));
-     using(var sensors=new Sensors(pid)){
-      while(!target.HasExited&&!launcher.HasExited){
-       var live=session.Poll(sensors.Read(),DateTime.UtcNow);
-       try{Save(Output,"live.json",live);}catch(IOException){}
-       if(target.WaitForExit(1900))break;
-      }
-      if(target.HasExited){
-       int? exit=null;uint code;if(!exitHandle.IsInvalid&&GetExitCodeProcess(exitHandle,out code))exit=unchecked((int)code);else try{exit=target.ExitCode;}catch{}
-       Thread.Sleep(500);
-       Save(Output,"live.json",session.Stop(DateTime.UtcNow,exit));
-      }else{
-       Save(Output,"live.json",new Snapshot{active=false,runner=runner,utc=DateTime.UtcNow.ToString("o"),issue="Watcher stopped"});
-      }
+    var session=new Session(Root,runner,Resolve(runner),target.StartTime.ToUniversalTime());
+    using(var sensors=new Sensors(target.Id)){
+     while(!target.HasExited){
+      tick();
+      try{Save(Output,"live.json",session.Poll(sensors.Read(),DateTime.UtcNow));}catch(IOException){}
+      if(target.WaitForExit(1900))break;
      }
+     uint code;int? exit=null;
+     if(!exitHandle.IsInvalid&&GetExitCodeProcess(exitHandle,out code))exit=unchecked((int)code);
+     Thread.Sleep(500);Save(Output,"live.json",session.Stop(DateTime.UtcNow,exit));
     }
    }
-   return 0;
   }
-  static int Main(string[] args){
+  internal static int Main(string[] args){
    CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
    try{
     if(args.Length==1&&args[0]=="--sample"){Save(Output,"idle.json",Idle());return 0;}
     if(args.Length==1&&args[0]=="--verify"){Verify();return 0;}
-    int pid,parent;long token;
-    if(args.Length==4&&args[0]=="--watch"&&Int32.TryParse(args[1],out pid)&&Int64.TryParse(args[2],out token)&&Int32.TryParse(args[3],out parent))
-     return Run(pid,token,parent);
     return 2;
    }catch(Exception ex){
     try{

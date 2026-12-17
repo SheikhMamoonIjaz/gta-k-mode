@@ -12,7 +12,7 @@ Use a fork and a short branch based on `main`. Keep each pull request focused on
 The default test run stays offline. Use `-Network` only when checking the public release feeds. Run tests from a separate checkout. Keep games closed when validating settings changes. The test scripts read available local settings and use copies in ignored folders.
 
 - Use test fixtures and dummy processes for close, restore and crash behavior. Never require game files for the basic test suite.
-- Keep new release providers on fixed HTTPS origins. Verify a package against publisher metadata and keep the native updater responsible for existing installations.
+- Keep new release providers on fixed HTTPS origins. Verify fresh publisher metadata, approved paths and package versions. Test failed replacements and recovery with fixtures.
 - Show unavailable measurements clearly. Keep generated frames separate from measured frame times.
 - Check both windowed and full-screen renders, and verify controller access for new buttons.
 - Review your changes for personal paths, Wi-Fi profiles, game saves, logs, tokens and third-party binaries. Only attach redacted screenshots and reports.

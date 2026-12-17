@@ -109,23 +109,48 @@ namespace Coast {
    }
   }
   void CheckOfficial(bool force){
-   if(demo||updateBusy||checkingPlay||(!force&&!opt.CheckOfficial)||Sync.InGame())return;
+   if(demo||Sync.Armed()||Integrations.Installing||updateBusy||checkingPlay||(!force&&!opt.CheckOfficial)||Sync.InGame())return;
    updateBusy=true;
    Integrations.CheckAll(force,()=>ReturnFromWorker(()=>{
     updateBusy=false;if(toast.StartsWith("Checking launchers"))toast="";
-    if(opt.AutoStage&&!Sync.InGame())for(int i=0;i<3;i++){
+    NotifyReleases();
+    if(opt.AutoInstall&&installSaved)NextInstall(0);
+    else if(opt.AutoStage&&!Sync.InGame())for(int i=0;i<3;i++){
      var e=Integrations.Read(i);if(e.Update&&e.CanStage&&!e.Staged&&!e.Busy)StartStage(i);
     }
-    NotifyReleases();RefreshBadges();
+    RefreshBadges();
    }));
    if(force&&page==8)Draw();
+  }
+  bool installSaved;
+  void NextInstall(int start){
+   if(!opt.AutoInstall||!installSaved||!opt.CheckOfficial||Sync.InGame()||Sync.Armed()||Integrations.Installing||checkingPlay)return;
+   for(int i=start;i<2;i++){
+    var e=Integrations.Read(i);
+    if(!e.Update||!e.CanStage||e.Busy)continue;
+    InstallOne(i,true);return;
+   }
+  }
+  void InstallOne(int i,bool next){
+   if(Integrations.Installing)return;
+   Integrations.InstallUpdate(i,result=>ReturnFromWorker(()=>{
+    appVersions=InstalledList();
+    toast=result==""?names[i]+" "+Integrations.Current(i)+" installed":names[i]+"   /   "+result;
+    if(next)NextInstall(i+1);
+    if(noticeText!=""&&!Integrations.Installing&&PendingUpdates().Length==0)noticeText="Installed   /   "+noticeText;
+    RefreshBadges();
+   }));
+   RefreshBadges();
+  }
+  void UpdateOrOpen(int id){
+   if(Integrations.Read(id).CanStage)InstallOne(id,false);else Manage(id);
   }
   string stageProgress="";
   void UpdateProgress(){
    if(page!=8||dialog||Mouse.Captured!=null)return;
    var item=Integrations.Read(updateTab);
    string state=item.Status+"|"+item.StageStatus;
-   if(state!=stageProgress){stageProgress=state;if(item.Busy)Draw();}
+   if(state!=stageProgress){stageProgress=state;Draw();}
   }
   void StartStage(int i){
    if(Sync.InGame())throw new IOException("Downloads pause during gameplay.");
@@ -162,17 +187,18 @@ namespace Coast {
    string current=e.Installed==""?(e.Found?"Local":"Missing"):"v"+e.Installed;
    Label(current,250,252,18,fg,true);Label(e.Latest==""?"Unknown":"v"+e.Latest,409,252,18,fg,true);
    var status=Label(e.Status,568,252,16,e.Update||!e.Confirmed?gold:mint,true,235);status.TextTrimming=TextTrimming.CharacterEllipsis;status.ToolTip=e.Hint;
-   var tip=Wrap(e.Staged||e.Busy||e.StageStatus.Contains("failed")||e.StageStatus.Contains("Paused")?e.StageStatus:e.Hint,250,292,535,13);tip.MaxHeight=56;tip.ToolTip=e.Hint;
-   Btn(!e.Found&&e.Staged?"Install launcher":e.ActionLabel,799,227,206,37,()=>{if(!e.Found&&e.Staged)InstallNew(id);else Manage(id);},dim,accent).IsEnabled=!e.Busy&&!Sync.InGame();
+   var tip=Wrap(e.Staged||e.Busy||e.StageStatus.StartsWith("Update stopped")||e.StageStatus.StartsWith("Installed")||e.StageStatus.Contains("failed")||e.StageStatus.Contains("Paused")?e.StageStatus:e.Hint,250,292,535,13);tip.MaxHeight=56;tip.ToolTip=e.Hint;
+   bool upgrade=e.Update&&e.CanStage;
+   Btn(upgrade?"Install now":!e.Found&&e.Staged?"Install launcher":e.ActionLabel,799,227,206,37,()=>{if(upgrade)InstallOne(id,false);else if(!e.Found&&e.Staged)InstallNew(id);else Manage(id);},dim,accent).IsEnabled=!Integrations.Installing&&!e.Busy&&!Sync.InGame()&&!Sync.Armed();
    Btn("Release notes",799,270,206,35,()=>Process.Start(new ProcessStartInfo(e.ReleaseUrl){UseShellExecute=true}));
-   var zip=Btn(e.Staged?"View download":"Download & verify",799,311,206,34,()=>{if(e.Staged)ShowFolder(Path.GetDirectoryName(e.StagePath));else{StartStage(id);Draw();}});
-   zip.IsEnabled=e.Staged||e.CanStage&&!e.Busy&&!Sync.InGame();zip.ToolTip="Downloads a verified publisher archive. Installation uses the publisher’s updater.";
+   var zip=Btn(e.Found&&!e.CanStage?"Open folder":e.Staged?"View download":"Download & verify",799,311,206,34,()=>{if(e.Found&&!e.CanStage){ShowFolder(e.Folder);}else if(e.Staged)ShowFolder(Path.GetDirectoryName(e.StagePath));else{StartStage(id);Draw();}});
+   zip.IsEnabled=(e.Found||e.CanStage)&&!e.Busy&&!Sync.InGame();zip.ToolTip=e.CanStage?"Save a verified publisher archive.":"See the installed launcher files.";
    var path=Label(e.Found?(demo?"Connected to "+e.Name:e.Folder):e.CanStage?"Choose an existing folder or download a new copy.":"No installation found. Choose a folder to connect.",231,382,14,muted,false,462);
    path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=e.Folder;
-   Btn("Find apps",704,372,136,38,()=>{if(Sync.InGame())throw new IOException("Finish gameplay first.");Integrations.Scan();stamp=Sync.Fingerprint();Note("Launcher locations refreshed");});
+   Btn("Find apps",704,372,136,38,()=>{if(Sync.InGame()||Sync.Armed()||Integrations.Installing)throw new IOException("Finish gameplay and updates first.");Integrations.Scan();stamp=Sync.Fingerprint();Note("Launcher locations refreshed");});
    Btn("Choose folder",850,372,178,38,()=>SelectDir(id),dim,fg);
-   Toggle("Update notifications","At startup, every 30 min and before play",230,428,385,opt.CheckOfficial,b=>{opt.CheckOfficial=b;if(b)CheckOfficial(false);else{opt.AutoStage=false;ClearNotification();}});
-   Toggle("Background downloads","Verified ZIPs only. Pauses during play.",646,428,382,opt.AutoStage,b=>{opt.AutoStage=b;if(b)opt.CheckOfficial=true;});
+   Toggle("Update notifications","At startup, every 30 min and before play",230,428,385,opt.CheckOfficial,b=>{opt.CheckOfficial=b;if(b)CheckOfficial(false);else{opt.AutoStage=opt.AutoInstall=false;ClearNotification();}});
+   Toggle("Install updates automatically","VODKA and Americas while the hub is open",646,428,382,opt.AutoInstall,b=>{opt.AutoInstall=b;opt.AutoStage=false;if(b)opt.CheckOfficial=true;});
    if(id==0){
     Toggle("Back up saves on play","Copy changed VODKA saves before launch",230,492,385,opt.AutoBackup,b=>opt.AutoBackup=b);
     Btn("Back up game saves",650,501,180,38,SaveCopy,dim,fg).IsEnabled=e.Found;
@@ -182,7 +208,8 @@ namespace Coast {
     Wrap(e.ActiveAutoUpdate!=opt.AutoUpdate?"Save and sync to apply this choice to Americas.":e.ActiveAutoUpdate?"Enabled in Project Americas.":"Use the update button inside Americas.",647,507,374);
    }else Wrap("LarpCity needs an official release package. An unavailable feed leaves your installed build in place.",230,506,774);
    Rule(230,564,798);
-   Wrap(e.RequiresUpdate?(id==0?"Open VODKA and approve Install and restart. Come back when installation finishes. GTA K Mode will read the new version automatically.":id==1?"Open Americas to run its updater. If auto update is off, choose Check for Updates inside Americas. Return here when it finishes.":"Open the release page and install the official build. If its folder changed, select Choose folder above.") : id==1?"Project Americas manages installation when you open it. The game runner inside Americas still controls its own graphics.":id==0?"Open VODKA to approve a new version. Downloads stay separate from installed files. Quick Play always uses your installed copy.":"Use Choose folder after installing a new LarpCity release elsewhere. The game and your saved files stay local.",230,585,793);
+   Wrap(id==2?"LarpCity is checked alongside the other launchers. Use the publisher’s release page for installation. Never install a package from an unknown mirror.":"Save to enable automatic installs. Updates are verified, backed up and applied before play. Close the launcher first. Personal settings, saves and game files stay in place.",230,581,788,13);
+   if(id<2)Btn("Launcher backups   →",230,622,205,32,()=>{Directory.CreateDirectory(Integrations.Backups);ShowFolder(Integrations.Backups);},dim,mint);
   }
   void BackupBeforePlay(){
    if(opt.Launcher!=0||!opt.AutoBackup||demo||Sync.InGame())return;

@@ -73,7 +73,7 @@ namespace Coast {
   void LivePage(){
    Start("LIVE","Monitor this PC, time a drive or investigate a problem after playing.");
    var status=Label("",654,90,14,mint,true,374);status.TextAlignment=TextAlignment.Right;
-   meters.Add(r=>status.Text=r.active?Runner(r)+"    /    "+r.screen+"    /    "+TimeSpan.FromSeconds(r.seconds).ToString(@"hh\:mm\:ss"):"Desktop    /    "+(Sync.Watching()?"Watching for gameplay":"Watcher offline"));
+   meters.Add(r=>status.Text=r.active?Runner(r)+"    /    "+r.screen+"    /    "+TimeSpan.FromSeconds(r.seconds).ToString(@"hh\:mm\:ss"):"Desktop    /    "+(Sync.Watching()?Sync.Armed()?"Waiting for game":"Starts on Play":"Helper missing"));
    Tabs(230,160,803,new[]{"Overview","Benchmark","Memory","Recovery"},liveTab,i=>{liveTab=i;Draw();});
    if(liveTab==0)Overview();else if(liveTab==1)BenchPage();else if(liveTab==2)MemoryPage();else RecoveryPage();
    RefreshMeters();
@@ -129,7 +129,7 @@ namespace Coast {
    var fill=Box(251,322,0,9,mint);
    var queue=Btn("",760,250,245,49,()=>{
     if(File.Exists(assets+requestFile))File.Delete(assets+requestFile);
-    else {Sync.EnsureWatcher();File.WriteAllText(assets+requestFile,DateTime.UtcNow.ToString("o"));}
+    else {File.WriteAllText(assets+requestFile,DateTime.UtcNow.ToString("o"));}
     RefreshMeters();
    },mint,ink);
    Cap("LAST TEST",230,387);
@@ -174,7 +174,7 @@ namespace Coast {
    memoryLimit=DateTime.Now.AddSeconds(45);
    if(cleanupProcess!=null)cleanupProcess.Dispose();
    File.WriteAllText(assets+"cleanup-status.txt","Checking saved apps…");
-   cleanupProcess=Process.Start(new ProcessStartInfo(Sync.Shell,"-NoProfile -NonInteractive -WindowStyle Hidden -File \""+Sync.Root+"Cleanup.ps1\" -Task "+task){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Sync.Root});
+   cleanupProcess=Sync.Helper("--memory "+task);
    Note(task=="Restore"?"Restoring apps":"Reviewing open apps");
   }
   void MemoryPage(){
@@ -197,7 +197,7 @@ namespace Coast {
     restore.IsEnabled=!busy&&(File.Exists(assets+"cleanup.json")||File.Exists(Sync.Root+"restore.json"));
     string info="Save your work before cleanup. Apps can ask you to confirm.";
     try{if(File.Exists(assets+"cleanup-status.txt"))info=File.ReadAllText(assets+"cleanup-status.txt");}catch{}
-    if(!busy&&cleanupProcess!=null&&info.StartsWith("Checking saved"))info="The cleanup script did not finish. Check Windows PowerShell permissions.";
+    if(!busy&&cleanupProcess!=null&&info.StartsWith("Checking saved"))info="Cleanup could not finish. Check the session log.";
     if(!busy&&DateTime.Now<memoryLimit&&beforeRam>=0&&r.ramFree>=0){
      info+="\nChange since request    "+(r.ramFree-beforeRam).ToString("+0;-0;0")+" MiB free RAM";
      if(beforeVideo>=0&&r.vram>=0)info+="    /    "+(beforeVideo-r.vram).ToString("+0;-0;0")+" MiB free VRAM";
@@ -220,7 +220,7 @@ namespace Coast {
    string error=Regex.IsMatch(r.error??"",@"^[A-Za-z ]{1,36}$")?r.error:"None recorded";
    string issue=Regex.IsMatch(r.issue??"",@"^[A-Za-z ]{1,40}$")?r.issue:"No diagnosis";
    return String.Join(Environment.NewLine,new[]{
-    "GTA K Mode 3.1   /   GTA 6   /   "+Runner(r)+"   /   "+resolution,
+    "GTA K Mode 3.2   /   GTA 6   /   "+Runner(r)+"   /   "+resolution,
     r.seconds+" seconds   /   "+(r.active?"Playing":r.crash?"Unexpected exit":"Ended"),
     Num(r.fps," real FPS")+"   /   "+Num(r.p95," ms p95")+"   /   "+Num(r.maxMs," ms longest frame"),
     r.samples+" samples   /   "+r.slow+" below 25 FPS   /   "+r.hitches+" with a 100 ms frame",

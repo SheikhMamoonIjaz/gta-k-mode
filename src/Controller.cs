@@ -349,6 +349,10 @@ namespace Coast {
    catch(Exception error){ClearNavigation();Warn(error.Message);}
   }
   void NavigatePad(int taps,PadReading r,long now){
+   if(popup){
+    if((taps&8192)!=0){Later();return;}
+    if((taps&(256|512))!=0)return;
+   }
    if((taps&(256|512))!=0){
     int j=Array.IndexOf(navOrder,page);
     Go(navOrder[(j+((taps&256)!=0?-1:1)+navOrder.Length)%navOrder.Length]);

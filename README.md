@@ -1,6 +1,6 @@
 # GTA K Mode
 
-**Windows x64** · [Download v3.1.0](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.1.0/GTA-K-Mode-3.1.0-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
+**Windows x64** · [Download v3.2.0](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.2.0/GTA-K-Mode-3.2.0-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
 
 A Windows desktop companion for GTA 6. Choose a launcher and display, run a drive, then check real frame timing and memory pressure. The animated pixel skyline and controller artwork are drawn locally. The launcher window closes during play by default.
 
@@ -10,41 +10,32 @@ Created by [Sheikh Mamoon Ijaz](https://github.com/SheikhMamoonIjaz). See [Credi
 
 ## Update first, then play
 
-A gold notice shows which launcher has a new stable release. Select it or press **Alt+6** to see both version numbers. With notifications enabled, GTA K Mode checks at startup and every 30 minutes while open. When you press Play it checks the selected launcher again if the last successful check is over five minutes old. Failed requests use a retry delay. Windows may suppress desktop notifications. The notice inside the app stays visible.
+The update popup lives inside GTA K Mode. It lists new stable releases and opens **Updates** (Alt+6). You can dismiss it with Escape or B. With checks enabled, the hub checks the publishers' GitHub feeds on startup and every 30 minutes while open. Play rechecks a selected launcher after five minutes. A confirmed update holds Play for that launcher until its installed version catches up. An unavailable feed shows a warning with an option to continue offline.
 
-1. **Update first** replaces Play for the affected launcher. The keyboard shortcut and controller follow the same rule.
-2. Open the publisher's updater or release page. Complete the update and return to GTA K Mode. Detection runs when the window regains focus and periodically while it is open.
-3. Once the installed version catches up, choose Play. Updating one launcher leaves the other launchers available.
+![In-app update notice](docs/UpdateNotice.png)
 
-When a feed is unavailable, the app tells you and asks whether to use the installed version. A stale response cannot create a mandatory update. Disable **Update notifications** to stop automatic requests. Use **Check all** for a manual refresh.
+1. Extract the entire Windows x64 ZIP. Open **GTA K Mode Setup.exe** for a per-user install and desktop shortcuts. For portable use, keep the files together in a writable directory and open **GTA K Mode.exe**. Windows 10 or 11 with .NET Framework 4.8 is required.
+2. Open **Updates**. Use **Find apps** or **Choose folder**. For a missing VODKA or Americas installation, choose **Download & verify** and then **Install launcher** when offered. Set the game folder and create settings in the native app once.
+3. **Install now** updates a connected VODKA or Americas installation. To install future eligible releases on opening the hub, enable **Install updates automatically** and save. The switch starts off on a clean installation. Close the affected launcher before updating. The hub checks again on focus after external updates.
+4. Choose your display and mode, review changes, then launch from the hub. Updates never launch a game. See [First drive](Read%20me.txt) for controls and recovery.
 
-![Update first for Project Americas](docs/UpdateFirst.png)
+| Launcher | Start from the hub | Settings and updates |
+| --- | --- | --- |
+| [VODKA](https://github.com/skuza-oss/vodka/releases) | Quick Play through the installed launcher | Native profiles, city detail, textures, frame options and Quiet gameplay. Verified package installs and backups. |
+| [Project Americas](https://github.com/isaac-btw/AmericasLauncher/releases) | Opens Americas for runner selection | Reads the installed runner catalog. Syncs supported language, review and update options. Rendering belongs to the chosen runner. Verified package installs and backups. |
+| [LarpCity](https://github.com/larpcity/larp/releases) | Starts the installed runner directly | Picture, frame settings, HUD and launch flags. Reads LARP_ entries in user.env. Custom user.ps1 hooks do not run. Manual updates only. A blocked feed leaves the installed copy in place. |
 
-## Start here
+**How updates work.** The hub checks the fixed publisher repository, stable version, download size, SHA-256 digest and executable version. VODKA also requires its checksum manifest. Only recognized package files can replace installed files. Unknown layouts, linked folders, running games and failed checks stop installation. Replaced files are backed up under `KMode\Launcher backups`. Each backup includes a file list. A failed replacement triggers rollback. Keep your own copy of modifications to publisher files, including custom runner catalogs. A digest confirms a match to the published download and cannot establish a publisher's trustworthiness.
 
-Extract the Windows x64 release to a writable folder. Run **Install.cmd** for a per-user desktop shortcut. Choose whether to start the watcher at sign-in. Portable use is also supported by opening **GTA K Mode.exe** in the extracted folder. Keep all files together. See [First drive](Read%20me.txt) for controls and recovery.
+**Quiet gameplay** is on by default under Graphics. It hides VODKA performance advice, statistics and shader banners, and requests a hidden startup panel for supported LARP runners. Windows, driver and third-party warnings remain under their own controls. The hub sends no desktop notifications. Check **Live → Recovery** after play for performance advice.
 
-The app uses the .NET Framework 4.8, WPF and Windows PowerShell 5.1 on x64 Windows 10 or 11. It respects the machine's PowerShell policy. Some enterprise PCs restrict scripts or Windows performance counters.
-
-### Connect launchers
-
-**Updates** searches common local installation folders. Use **Choose folder** for a custom installation. Open each native launcher once to select your own game directory and create its settings. Only connect launchers and scripts you trust.
-
-| Integration | What Play does | What sync covers | Update behavior |
-| --- | --- | --- | --- |
-| [VODKA](https://github.com/skuza-oss/vodka/releases) | Quick Play through the installed launcher | Native screen size, city detail, frames, RT, texture and launcher options | Download and verify a publisher package. Confirm installation inside VODKA. |
-| [Project Americas](https://github.com/isaac-btw/AmericasLauncher/releases) | Opens Americas for runner selection | Runner, language, console, review and update settings. The runner owns rendering. | Its Auto Update option installs on a normal launcher start. |
-| [LarpCity](https://github.com/larpcity/larp/releases) | Calls the installed launch script | Picture, frame settings, HUD, launch flags and supported INI options | Check the publisher feed. Updates are manual. A blocked feed leaves the installed copy usable. |
-
-Checks query the publishers’ GitHub release feeds. Enable **Background downloads** to stage verified updates while the hub is open. A download stops when gameplay is detected. Recheck after playing to retry. ZIP checks use release SHA-256 digests and the VODKA checksum manifest when applicable. For a missing VODKA or Americas installation, download and verify the package, then choose **Install launcher** to extract a separate copy. This never runs the downloaded executable. Existing launchers keep their own update mechanisms. K Mode monitors installed versions for changes.
-
-Launchers, runtimes and game assets are separate downloads. No third-party binaries, game files, local paths, personal preferences or save data are included. This is an independent utility.
+GTA K Mode is independent. The release contains the companion app, original artwork and documentation. Install only launchers and games you trust. No game files, launcher binaries, personal settings or saved games are distributed.
 
 ## Pick a profile
 
 **Display** chooses a 1920 × 1080 laptop or 2560 × 1440 monitor preset. Auto detect can prefer the monitor or follow the primary display. Other displays can use a manual profile. These profiles change game settings and leave Windows resolution alone.
 
-**Graphics** offers Recommended, Low, Balanced, High, Ultra and Ultra RT. Recommended accounts for memory, processor threads, GPU support and screen size. Ultra RT sets VODKA's hardware ray tracing on supported GPUs. The city controls affect VODKA. A compatible GPU can use 2× frame generation. A stable 30 real FPS is the target for roughly 60 displayed frames. Actual performance depends on the scene, runner, hardware and shader preparation.
+**Graphics** offers Recommended, Low, Balanced, High, Ultra and Ultra RT. Recommended accounts for memory, processor threads, GPU support and screen size. VODKA manages hardware ray tracing across presets. Ultra RT uses the highest city settings on compatible hardware. The city controls affect VODKA. A compatible GPU can use 2× frame generation. A stable 30 real FPS is the target for roughly 60 displayed frames. Actual performance depends on the scene, runner, hardware and shader preparation.
 
 **Adaptive city settings** offers a lighter city when the last VODKA drive at the same resolution lasted 90 seconds or more, had at least 12 samples and spent at least one third of them below 25 FPS. The profile is staged for review. An error, crash or thermal limit suppresses this suggestion.
 
@@ -65,9 +56,9 @@ Sync previews affected files. Each change has a backup. Newer external changes r
 
 ## Data and removal
 
-Personal data stays in the app folder. New setups use `%LOCALAPPDATA%\GTA-K-Mode`. Earlier installs keep `%LOCALAPPDATA%\VODKA-GameMode`. Portable installs use their extracted folder. The watcher reads the selected launch paths, manages the current account and starts KMonitor only on detected gameplay. A single watcher is supported per Windows session.
+Personal data stays in the app folder. New setups use `%LOCALAPPDATA%\GTA-K-Mode`. Earlier installs keep `%LOCALAPPDATA%\VODKA-GameMode`. Portable installs use their extracted folder. KMonitor runs for launches from the hub or a requested cleanup or restore. It waits up to 15 minutes for the game, checks the executable and title path, then collects session data until exit. Games opened independently do not activate K Mode. No PowerShell host, startup watcher or service is required. Setup retires the matching legacy startup shortcut.
 
-Exit the game and select **Restore now**. Keep a copy of profiles, any launcher folders under `KMode\Apps`, and `KMode\Save backups` before removing anything. To stop the watcher from the installed app directory run `.\GameMode.ps1 -Action Disable` in Windows PowerShell. To resume monitoring remove the local `disabled.flag` and reopen the app. Run setup again for optional monitoring at sign-in.
+Exit the game and select **Restore now**. Keep a copy of profiles, any launcher folders under `KMode\Apps`, and `KMode\Save backups` before removing anything. Remove the desktop shortcuts and installed application directory when ready. Publisher applications and settings outside the directory are separate.
 
 ## Build from source
 
@@ -83,4 +74,4 @@ Tests use temporary fixtures, real desktop sensor reads, simulated controller pa
 
 To contribute a fix or report a bug, read [Contributing](CONTRIBUTING.md). The original code, scripts and artwork are released under the [MIT license](LICENSE).
 
-The runtime ZIP in `release` comes from a file allowlist. Publish source files from this repository, never an installed copy or a full build directory. The app is unsigned. Review the scripts and build locally if preferred.
+The runtime ZIP in `release` comes from a file allowlist. Publish source files from this repository, never an installed copy or a full build directory. The app is unsigned. Review the source and build locally if preferred.

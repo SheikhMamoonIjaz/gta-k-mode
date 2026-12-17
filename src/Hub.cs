@@ -176,7 +176,7 @@ namespace Coast {
     if(active)Box(3,10,3,16,accent,0,null,c); NavIcon(i,c,active?accent:muted);Pixel(nav[i],46,12,2,active?accent:"#D2D1EF",c);
    }
    if(Upgrade)Box(166,322,7,7,gold);
-   Rule(22,579,151);Cap("WATCHER",22,595);
+   Rule(22,579,151);Cap("SESSION",22,595);
    live=Label("",22,621,14,mint,true);
    var rs=Btn("Restore now",20,669,155,41,Restore,dim,fg);
    rs.ToolTip="Reconnect Wi-Fi and reopen apps for the rest of this session.";
@@ -189,7 +189,7 @@ namespace Coast {
    gamepad.Text=pad?"Controller ready":"No controller";gamepad.Foreground=B(pad?mint:muted);
    mem.Text=Free().ToString("0.0")+" / "+Machine.Total.ToString("0")+" GB free";
    bool pending=File.Exists(Sync.Root+"restore.json"),watching=Sync.Watching();
-   live.Text=pending?"●  Session open":watching?"●  Ready to play":"○  Watcher off";
+   live.Text=pending?"●  Session open":Sync.Armed()?"●  Waiting for game":watching?"●  Ready to play":"○  Helper missing";
    live.Foreground=B(watching?mint:pink);
   }
   void Bottom(){
@@ -212,12 +212,12 @@ namespace Coast {
    string tone=required&&!running?gold:accent;
    primary=Btn("",logicalWidth-232,681,201,54,()=>{
     if(running)Go(10);
-    else if(maintenance&&Integrations.Read(opt.Launcher).RequiresUpdate)Manage(opt.Launcher);
+    else if(maintenance&&Integrations.Read(opt.Launcher).RequiresUpdate)UpdateOrOpen(opt.Launcher);
     else Apply(true);
    },tone,ink,16,tone);
-   if(!running&&(checkingPlay||maintenance&&Integrations.Read(opt.Launcher).Busy))primary.IsEnabled=false;
-   PixelButton(primary,running?"View Live":checkingPlay?"Checking":maintenance?(opt.Launcher==2?"Releases":"Open updater"):required?"Update first":!present?"Find Apps":go,ink,2,true);
-   primary.ToolTip=running?"View running session":required?"Please update "+names[opt.Launcher]+" before playing.":!present?"Set up your launchers":opt.Launcher==0?"Start the game through VODKA Quick Play. Ctrl + Enter":opt.Launcher==2?"Start the game using the installed LarpCity script.":"Open the launcher, then press Play there.";
+   if(!running&&(Integrations.Installing||checkingPlay||maintenance&&Integrations.Read(opt.Launcher).Busy))primary.IsEnabled=false;
+   PixelButton(primary,running?"View Live":Integrations.Installing?"Updating":checkingPlay?"Checking":maintenance?(Integrations.Read(opt.Launcher).CanStage?"Install now":opt.Launcher==2?"Releases":"Open updater"):required?"Update first":!present?"Find Apps":go,ink,2,true);
+   primary.ToolTip=running?"View running session":required?"Please update "+names[opt.Launcher]+" before playing.":!present?"Set up your launchers":opt.Launcher==0?"Start the game through VODKA Quick Play. Ctrl + Enter":opt.Launcher==2?"Start the game with the installed LarpCity runner.":"Open the launcher, then press Play there.";
   }
   void Home(){
    Hero(230,81,798,216);

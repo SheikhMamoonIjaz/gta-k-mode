@@ -8,8 +8,6 @@ using System.Threading;
 
 namespace Coast {
  internal static partial class Integrations {
-  // Only for a first installation. The publisher owns updates to an existing
-  // launcher. Never replace a runtime, profile, cache or save folder.
   static string Unpack(int i,Stream source,string scratch){
    if(i!=0&&i!=1)throw new InvalidOperationException();
    if(Directory.Exists(scratch)||File.Exists(scratch))throw new IOException("The unpack folder is in use.");
@@ -71,6 +69,7 @@ namespace Coast {
       lock(Gate){Progress[i]="Installing…";}
       found=Unpack(i,stream,scratch);
      }
+     Inventory(i,found,Number(c.Tag));
      string exe=Path.Combine(found,i==0?"vodka-launcher.exe":"AmericasLauncher.exe");
      var meta=System.Diagnostics.FileVersionInfo.GetVersionInfo(exe);
      string installed=Regex.Match(meta.ProductVersion??meta.FileVersion??"",@"\d+\.\d+\.\d+").Value;

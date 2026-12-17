@@ -1,0 +1,48 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'SheikhMamoonIjaz/gta-k-mode'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build and verify the Windows package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a stable version tag.' }
+          .\Build.ps1 -Package
+          .\tests\IntegrationTests.ps1
+          .\tests\Session.Tests.ps1
+          & '.\build\GTA K Mode.exe' --verify | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Profile checks failed.' }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $name = "GTA-K-Mode-$version-Windows-x64.zip"
+          $path = Join-Path release $name
+          if ((Get-Item '.\build\GTA K Mode.exe').VersionInfo.ProductVersion -ne $version) { throw 'Version mismatch.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $path).Path)
+          try {
+            $expected = @('GTA K Mode Setup.exe','GTA K Mode.exe','KMonitor.exe','KMode/Features.txt','Read me.txt','LICENSE','CREDITS.md','KMode/K.ico','KMode/K.png','KMode/Sun.png','KMode/Moon.png')
+            if (Compare-Object $expected @($zip.Entries.FullName)) { throw 'Unexpected archive contents.' }
+          } finally { $zip.Dispose() }
+          "$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant())  $name" | Set-Content release\SHA256SUMS.txt -Encoding ascii
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = Get-ChildItem -LiteralPath release -Filter '*.zip'
+          gh release create $tag $zip.FullName release/SHA256SUMS.txt --verify-tag --title "GTA K Mode $tag" --notes-file RELEASE.md --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Publication failed.' }

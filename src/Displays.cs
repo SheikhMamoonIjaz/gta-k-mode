@@ -219,10 +219,10 @@ namespace Coast {
    Cap(names[opt.Launcher]+"   /   SETUP",a,450);
    var p=opt.Current;
    string[] rows=opt.Launcher==1?new[]{"Runner","Picture","Review"}:new[]{"Picture","Real FPS limit","Generation"};
-   string[] vals=opt.Launcher==1?new[]{Sync.Labels[Array.IndexOf(Sync.IDs,opt.Runner)],"In runner",opt.Review?"On":"Off"}:new[]{Machine.Native,p.Cap.ToString(),p.Generation?"2×":"Off"};
+   string[] vals=opt.Launcher==1?new[]{Sync.RunnerChoices().FirstOrDefault(c=>c.Key!=""&&c.Key==opt.Runner).Value??"In Americas","In runner",opt.Review?"On":"Off"}:new[]{Machine.Native,p.Cap.ToString(),p.Generation?"2×":"Off"};
    for(int i=0;i<3;i++){
     Label(rows[i],a,485+i*33,14,muted);
-    Label(vals[i],a+97,485+i*33,15,fg,true,139).TextAlignment=TextAlignment.Right;
+    var value=Label(vals[i],a+97,485+i*33,15,fg,true,139);value.TextAlignment=TextAlignment.Right;value.TextTrimming=TextTrimming.CharacterEllipsis;value.ToolTip=vals[i];
    }
    string status;bool ok=false;
    try{var list=Sync.Plan(opt,opt.Launcher);ok=!list.Any(c=>c.Id!=5);

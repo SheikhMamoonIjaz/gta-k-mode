@@ -2,7 +2,7 @@
 
 **GTA K Mode** was created by [Sheikh Mamoon Ijaz](https://github.com/SheikhMamoonIjaz), who designed the workflow for switching between laptop and monitor profiles, coordinating launchers and reviewing performance. Development, original pixel artwork and testing were assisted by OpenAI Codex.
 
-The [GTA K Mode repository](https://github.com/SheikhMamoonIjaz/gta-k-mode) contains the companion app, its source artwork, setup scripts and tests. The original work is available under the [MIT license](LICENSE).
+The [GTA K Mode repository](https://github.com/SheikhMamoonIjaz/gta-k-mode) contains the companion app, its source artwork, native installer and tests. The original work is available under the [MIT license](LICENSE).
 
 ## Launcher projects
 

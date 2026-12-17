@@ -7,7 +7,8 @@ $work=Join-Path ([IO.Path]::GetTempPath()) ('gta-k-monitor-test-'+[guid]::NewGui
 $null=[IO.Directory]::CreateDirectory($work)
 $monitor=Join-Path $work 'KMonitor.exe'
 $stats=Join-Path $work 'KMode'
-$sim=Join-Path $work 'larp.exe'
+$sim=Join-Path $work 'bin\larp.exe'
+$null=[IO.Directory]::CreateDirectory("$work\bin")
 $source=Join-Path $work 'IdleFixture.cs'
 $testLogFolder=Join-Path $work 'logs'
 $null=[IO.Directory]::CreateDirectory($testLogFolder)
@@ -18,42 +19,37 @@ function Read-MonitorSample([string]$file){
  $reader=[IO.StreamReader]::new($stream)
  try{return ($reader.ReadToEnd()|ConvertFrom-Json)}finally{$reader.Dispose()}
 }
-& "$fx\csc.exe" /nologo /platform:x64 /target:winexe /optimize+ /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll "/out:$monitor" "$repo\src\Telemetry.cs"
+& "$fx\csc.exe" /nologo /platform:x64 /target:winexe /optimize+ /main:KModeMonitor.SessionHost /r:System.Management.dll /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll "/out:$monitor" "$repo\src\Telemetry.cs" "$repo\src\SessionHost.cs"
 if($LASTEXITCODE){throw 'Monitor build failed'}
 & $monitor --verify|Out-Null
 Assert-Check ($LASTEXITCODE -eq 0) 'hardware and log parser fixtures'
 & $monitor --sample|Out-Null
 $sample=Read-MonitorSample 'idle.json'
 Assert-Check ($LASTEXITCODE -eq 0 -and $sample.ramFree -ge 0 -and $sample.cpu -ge 0 -and !$sample.active -and $sample.runner -eq 'desktop') 'idle preview'
-# The fixture is just a sleeping process with a known name. It has no run
-# arguments, no user game path and cannot activate the user-session watcher.
-[IO.File]::WriteAllText($source,'using System.Threading; class IdleFixture { static int Main(string[] a){ Thread.Sleep(int.Parse(a[0])); return int.Parse(a[1]); } }')
-& "$fx\csc.exe" /nologo /platform:x64 /target:winexe "/out:$sim" $source
+# A local fixture writes one diagnostic and exits with a failure code.
+[IO.File]::WriteAllText($source,'using System;using System.Threading;class IdleFixture{static int Main(){Thread.Sleep(800);Console.Error.WriteLine("[stderr] "+DateTime.UtcNow.ToString("o")+" ERROR DXGI_ERROR_DEVICE_HUNG private-text");Thread.Sleep(5700);return 2;}}')
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe "/out:$sim" $source
 if($LASTEXITCODE){throw 'Fixture build failed'}
-@{L=$work}|ConvertTo-Json |Set-Content -LiteralPath "$work\paths.json" -Encoding UTF8
-. "$repo\src\GameMode.ps1" -Action Library
-$HomeDir=$work
-$MonitorLog=Join-Path $work 'qa-log.txt'
-$null=[IO.File]::WriteAllText((Join-Path $stats 'benchmark.request'),'test')
-$fixture=Start-Process -FilePath $sim -WindowStyle Hidden -ArgumentList @('6500','2') -PassThru
-$stamp=$fixture.StartTime.ToUniversalTime()
-Start-SessionMonitor $fixture
-Start-Sleep -Milliseconds 850
-$msg='[stderr] '+[DateTime]::UtcNow.ToString('o')+' ERROR DXGI_ERROR_DEVICE_HUNG private-text'
-[IO.File]::WriteAllLines($log,@($msg))
-Start-Sleep -Milliseconds 2600
-$current=Read-MonitorSample 'live.json'
-Assert-Check ($current.active -and $current.runner -eq 'larp' -and $current.error -eq 'Graphics device lost' -and $current.bench -eq 60) 'watcher handoff and live diagnosis'
-if(!$fixture.WaitForExit(8000)){throw 'Simulated runner did not finish'}
-Start-Sleep -Milliseconds 1400
+[IO.File]::WriteAllText("$work\game_scarlett_master.exe",'fixture')
+[IO.File]::WriteAllText("$work\game-dir.txt",$work)
+[IO.File]::WriteAllText("$work\options.ini","frame_rate = 30"+[Environment]::NewLine+"stream_budget = default")
+[IO.File]::WriteAllText("$work\paths.json",(@{V=$work;A=$work;L=$work;Game=$work}|ConvertTo-Json))
+[IO.File]::WriteAllText("$work\profiles.json",'{"Focus":false,"Offline":false,"Selected":{}}')
+[IO.File]::WriteAllText((Join-Path $stats 'benchmark.request'),'test')
+$child=Start-Process -FilePath $monitor -WindowStyle Hidden -ArgumentList @('--session','larp') -PassThru
+$current=$null
+for($i=0;$i -lt 24 -and !$child.HasExited;$i++){
+ Start-Sleep -Milliseconds 250
+ if(Test-Path "$stats\live.json"){
+  $current=Read-MonitorSample 'live.json'
+  if($current.error -eq 'Graphics device lost'){break}
+ }
+}
+Assert-Check ($current.active -and $current.runner -eq 'larp' -and $current.error -eq 'Graphics device lost' -and $current.bench -eq 60) 'session handoff and live diagnosis'
+Assert-Check ($child.WaitForExit(12000) -and $child.ExitCode -eq 0) 'session helper stops after the runner'
 $end=Read-MonitorSample 'last-run.json'
 $short=Read-MonitorSample 'benchmark.json'
 Assert-Check ($end.crash -and !$end.active -and !$short.complete -and !(Test-Path "$stats\last-good.json")) 'unexpected exit and incomplete benchmark'
 Assert-Check ((Get-Content -Raw -LiteralPath "$stats\last-run.json") -notlike '*private-text*') 'no raw log text in report'
-$fakeParent=Start-Process -FilePath $sim -WindowStyle Hidden -ArgumentList @('2500','0') -PassThru
-$fixture=Start-Process -FilePath $sim -WindowStyle Hidden -ArgumentList @('6200','0') -PassThru
-$child=Start-Process -FilePath $monitor -WindowStyle Hidden -ArgumentList @('--watch',$fixture.Id,$fixture.StartTime.ToUniversalTime().Ticks,$fakeParent.Id) -PassThru
-Assert-Check ($child.WaitForExit(5900) -and $child.ExitCode -eq 0 -and !$fixture.HasExited) 'monitor stops when watcher exits'
-Assert-Check ((Read-MonitorSample 'live.json').active -eq $false) 'no stale live status'
-$fixture.WaitForExit()
+Assert-Check ((Read-MonitorSample 'live.json').active -eq $false -and !(Test-Path "$work\restore.json")) 'no stale live status or recovery journal'
 "QA output is in $work"

@@ -23,7 +23,7 @@ namespace Coast {
    var o=Sync.Load();if(o.Automatic)o.Screen=Sync.Detect(o);return o;
   }
   public Hub(bool preview){
-   demo=preview;opt=LoadOptions();if(opt.PreferVodka)opt.Launcher=0;stamp=Sync.Fingerprint();
+   demo=preview;opt=LoadOptions();installSaved=opt.AutoInstall;if(opt.PreferVodka)opt.Launcher=0;stamp=Sync.Fingerprint();
    if(!demo){appVersions=InstalledList();if(ActiveRun())page=10;else Adaptive();}
    simple=ButtonStyle(2);
    Title="GTA K Mode";Icon=new BitmapImage(new Uri(assets+"K.png"));
@@ -40,11 +40,11 @@ namespace Coast {
    Loaded+=(s,e)=>{if(full)ResizeHub(true,true);StartArcade();if(page==0)ShowIntro();CheckOfficial(false);};
    Activated+=(s,e)=>{if(!dialog&&IsLoaded){RefreshAppVersions();if(page==10)RefreshMeters();}};
    StateChanged+=(s,e)=>{if(full&&!positioning&&WindowState==WindowState.Normal)Dispatcher.BeginInvoke(new Action(()=>ResizeHub(true,true)));};
-   Sync.EnsureWatcher();
    PreviewKeyDown+=(s,e)=>{
     if(SkipSplashKey(e)||e.IsRepeat)return;
     var key=e.Key==Key.System?e.SystemKey:e.Key;
     try{
+     if(popup){if(key==Key.Escape){Later();e.Handled=true;}else if(Keyboard.Modifiers==ModifierKeys.Control||key==Key.F1||Keyboard.Modifiers==ModifierKeys.Alt&&key!=Key.F4)e.Handled=true;return;}
      if(key==Key.F11)ResizeHub(!full);
      else if(key==Key.Escape&&full)ResizeHub(false);
      else if(key==Key.F1)Go(6);
@@ -56,7 +56,7 @@ namespace Coast {
     }catch(Exception ex){Warn(ex.Message);}
    };
    Deactivated+=(s,e)=>{if(checkingPlay)editSerial++;};
-   Closing+=(s,e)=>{if(dirty&&!Ask("Leave without saving the changes in this window?"))e.Cancel=true;};
+   Closing+=(s,e)=>{if(Integrations.Installing){e.Cancel=true;Note("Finishing launcher update…");return;}if(dirty&&!Ask("Leave without saving the changes in this window?"))e.Cancel=true;};
    var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
    int step=0;bool wasPlaying=ActiveRun();
    Action refresh=()=>{if(IsLoaded&&WindowState!=WindowState.Minimized&&!positioning&&!dialog)try{
@@ -81,7 +81,7 @@ namespace Coast {
    int shift=Wide?(logicalWidth-1337)/2:(logicalWidth-1056)/2;
    if(shift!=0)for(int n=first;n<ui.Children.Count;n++){var child=ui.Children[n];Canvas.SetLeft(child,Canvas.GetLeft(child)+shift);}
    if(Wide)Dashboard();
-   Bottom();
+   Bottom();DrawNotice();if(popup)return;
    if(!demo&&focus>=0&&focus<ui.Children.Count&&ui.Children[focus] is Button&&((Button)ui.Children[focus]).IsEnabled)((Button)ui.Children[focus]).Focus();
   }
   void ReadNative(){
@@ -104,11 +104,11 @@ namespace Coast {
   }
   void Restore(){
    if(!Sync.InGame()&&File.Exists(assets+"cleanup.json")){MemoryTask("Restore");return;}
-   Sync.Power(Sync.Root+"GameMode.ps1","-Action Restore");Note("Restore requested   /   Your game stays open");
+   Sync.Helper("--memory Restore").Dispose();Note("Restore requested   /   Your game stays open");
   }
   void Undo(){
    if(!Ask("Undo the last save? This also replaces any unsaved edits in this window."))return;
-   Sync.Undo();opt=LoadOptions();stamp=Sync.Fingerprint();dirty=false;sub=0;
+   Sync.Undo();opt=LoadOptions();installSaved=opt.AutoInstall;stamp=Sync.Fingerprint();dirty=false;sub=0;
    Note("Restored the previous save");
   }
   int Target(){return opt.AllSync?-1:opt.Launcher;}
@@ -122,6 +122,7 @@ namespace Coast {
   void Apply(bool launch){if(launch)StartWhenReady();else Save(Target(),false);}
   void Save(int target,bool launch){
    if(demo)throw new InvalidOperationException("Preview mode");
+   if(Integrations.Installing||launch&&Sync.Armed())throw new IOException("Please wait for the current session or update.");
    if(launch){
     if(Sync.InGame())throw new IOException("A game or a restore is already active.");
     if(Integrations.Read(opt.Launcher).RequiresUpdate){ShowRequired(opt.Launcher);return;}
@@ -135,15 +136,11 @@ namespace Coast {
    if(opt.Confirm&&(list.Count>0||(launch&&opt.Launcher!=0))&&!Ask(Summary(list)+"\n\n"+(launch?(opt.Launcher==0?"Save changes and start GTA 6?":"Save and open "+names[opt.Launcher]+"?"):"Save these changes?")))return;
    if(opt.Automatic&&Sync.Detect(opt)!=opt.Screen){Rescan(true);Warn("The connected display changed. Review the new profile and try again.");return;}
    if(launch&&Integrations.Read(opt.Launcher).RequiresUpdate){ShowRequired(opt.Launcher);return;}
-   Sync.Commit(list);dirty=false;stamp=Sync.Fingerprint();
+   Sync.Commit(list);installSaved=opt.AutoInstall;dirty=false;stamp=Sync.Fingerprint();
    Note(target==3?"Saved in GTA K Mode":list.Count==0?"Already up to date":target==-1?"Saved   /   "+Enumerable.Range(0,3).Count(Sync.Ready)+" launchers synced":"Saved   /   "+names[target]+" synced");
+   if(!launch&&opt.AutoInstall)CheckOfficial(false);
    if(launch){
-    Sync.EnsureWatcher();
-    if(opt.Focus&&!Sync.Watching()){
-     for(int i=0;i<12&&!Sync.Watching();i++)Thread.Sleep(150);
-     if(!Sync.Watching())throw new IOException("K Mode could not start the watcher. Choose Normal to play with apps and Wi-Fi on.");
-    }
-    BackupBeforePlay();Sync.Launch(opt);if(opt.KeepLive){WindowState=WindowState.Minimized;page=10;liveTab=0;Draw();}else Close();
+    ClearNotification();BackupBeforePlay();Sync.Launch(opt);if(opt.KeepLive){WindowState=WindowState.Minimized;page=10;liveTab=0;Draw();}else Close();
    }
   }
   void Capture(string filename){
@@ -153,10 +150,10 @@ namespace Coast {
    using(var stream=File.Create(Path.Combine(assets,filename+".png")))png.Save(stream);
   }
   void CaptureAll(){
-   page=0;Capture("Windowed");full=true;logicalWidth=1337;for(page=0;page<nav.Length;page++)Capture(nav[page]);
+   page=0;Capture("Windowed");noticeText="VODKA 0.7.7    /    Project Americas 3.4.7";Capture("UpdateNotice");ClearNotification();full=true;logicalWidth=1337;for(page=0;page<nav.Length;page++)Capture(nav[page]);
    page=8;updateTab=1;opt.Launcher=1;Capture("UpdateFirst");
    page=2;opt.Launcher=0;sub=3;Capture("VodkaExtras");sub=1;Capture("Style");sub=2;Capture("PadSettings");
-   sub=0;opt.Launcher=1;Capture("Americas");opt.Launcher=2;Capture("LarpCity");sub=1;Capture("Extra");search="shadow";detailPage=0;Capture("Search");search="";
+   sub=0;opt.Launcher=1;Capture("Americas");var oldRunner=opt.Runner;opt.Runner="vodka";Capture("AmericasRunner");opt.Runner=oldRunner;opt.Launcher=2;Capture("LarpCity");sub=1;Capture("Extra");search="shadow";detailPage=0;Capture("Search");search="";
    page=0;opt.Screen=1;opt.Automatic=false;opt.Night=true;opt.Focus=false;Capture("Night");Capture("Intro");page=1;pictureTab=1;Capture("Tune");page=10;for(liveTab=1;liveTab<4;liveTab++)Capture(new[]{"Live","Benchmark","Memory","Recovery"}[liveTab]);
   }
   [STAThread] public static int Main(string[] args){
@@ -164,6 +161,7 @@ namespace Coast {
    try{
     SetProcessDPIAware();Directory.CreateDirectory(assets);Integrations.Init();if(qa)Directory.CreateDirectory(assets+"QA");
     if(args.Length==1&&args[0]=="--verify"){Output.Verify();VerifyPad();Machine.Test();Official.Verify();Sync.Test();return 0;}
+    if(args.Length==1&&args[0]=="--apply-updates")return Integrations.ApplyUpdates();
     if(args.Length==1&&args[0]=="--stage"){Integrations.StageVerified();return 0;}
     if(args.Length==1&&args[0]=="--recommend"){var op=LoadOptions();Machine.Preset(op.Laptop,0,false);Machine.Preset(op.Monitor,0,true);
      op.AutoStage=op.CheckOfficial=op.AutoUpdate=true;op.Adaptive=op.AutoBackup=true;Sync.Commit(Sync.Plan(op,-1));return 0;}

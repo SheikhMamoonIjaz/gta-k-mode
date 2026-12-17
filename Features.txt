@@ -1,9 +1,10 @@
-GTA K MODE    /    3.1.0
+GTA K MODE    /    3.2.0
 
-NEW IN 3.1
-Windows notifications and a gold notice show new launcher versions.
-Update first opens the right page. Play unlocks after installation.
-Credits and open-source license details are available under Options.
+NEW IN 3.2
+In-app update notices and verified installs for VODKA and Project Americas.
+A native Windows installer and session helper replace sign-in scripts.
+Quiet gameplay keeps performance advice in the hub.
+Americas runner choices follow the installed release.
 
 PLAY
 01  Animated pixel-art skyline and a skippable startup screen
@@ -12,7 +13,7 @@ PLAY
 04  Automatic detection for 1080p and 1440p displays
 05  A dedicated graphics profile for each screen
 06  Six presets from Recommended through Ultra RT
-07  Hardware-aware choices for native graphics, RT and 2x generation
+07  Hardware-aware choices for native graphics and 2x generation
 08  Optional city detail adjustments after a slow session
 
 CONTROLS AND GAME MODE
@@ -35,7 +36,7 @@ LIVE AND RECOVERY
 
 LAUNCHERS
 23  Launcher discovery, folder selection, sync preview and rollback
-24  Version tracking, release checks and verified background downloads
+24  Version tracking, release checks and verified in-app installs
 25  First-install support for verified VODKA and Project Americas packages
 
 Press F1 in GTA K Mode for a quick guide. Available settings and measurements

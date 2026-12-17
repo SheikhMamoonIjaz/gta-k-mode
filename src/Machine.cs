@@ -58,8 +58,7 @@ namespace Coast {
    p.Cap=30;p.Workers=threads>=16?8:threads>=12?6:threads>=8?4:0;
    p.Generation=Gen;p.Reflex=Dlss;p.Full=d>1;p.Blur=false;p.Vertical=false;p.Windowed=false;
    p.Sharp="default";p.Budget="default";
-   p.Ray=d==5?"hardware":"off";p.Preset=Modes[i];
-   if(i==0&&CanRT&&Video>=12288&&Total>=24&&!q)p.Ray="hardware";
+   p.Ray="hardware";p.Preset=Modes[i];
   }
   public static void Test(){
    for(int n=0;n<2;n++)for(int i=0;i<6;i++){
@@ -85,7 +84,7 @@ namespace Coast {
    var p=opt.Current;
    if(pictureTab==1){FineTune();return;}
    int[] ids={13,12,5,4,14,8};
-   string[] hints={"Match this PC","Fewer city details","Smooth driving","Busier streets","Longer views","VODKA hardware RT"};
+   string[] hints={"Match this PC","Fewer city details","Smooth driving","Busier streets","Longer views","Max city detail"};
    for(int j=0;j<6;j++){
     int i=j;bool supported=i!=5||Machine.CanRT;
     Choice(230+(i%3)*270,218+(i/3)*79,258,70,Machine.Modes[i],supported?hints[i]:"GPU not detected",ids[i],p.Preset==Machine.Modes[i],()=>ApplyMode(i),i==5?pink:i==0?mint:gold);
@@ -100,8 +99,8 @@ namespace Coast {
    }
    var line=Label(Machine.Device+"   /   "+Machine.Total.ToString("0")+" GB RAM   /   "+Environment.ProcessorCount+" threads",230,490,14,muted,true,798);line.TextTrimming=TextTrimming.CharacterEllipsis;
    Toggle("Adaptive city settings","Ease city load next launch after slow runs",230,532,386,opt.Adaptive,x=>opt.Adaptive=x);
-   Toggle("Hardware ray tracing","VODKA only. Costs extra GPU time.",646,532,382,p.Ray=="hardware",b=>{p.Ray=b?"hardware":"off";p.Preset="Custom";},Machine.CanRT);
-   Wrap("City controls apply to VODKA. LarpCity shares native size, texture detail and frame settings. Project Americas uses its own runner. The RT switch takes effect on the next VODKA launch.",230,604,792,13);
+   Toggle("Quiet gameplay","Hide VODKA alerts and performance panels",646,532,382,opt.Quiet,b=>opt.Quiet=b);
+   Wrap("City controls apply to VODKA. LarpCity shares native size, texture detail and frame settings. Project Americas uses its own runner. VODKA manages hardware ray tracing on every preset.",230,604,792,13);
   }
   void Adaptive(){
    if(!opt.Adaptive||opt.Launcher!=0||demo||Sync.InGame())return;
