@@ -45,10 +45,15 @@ namespace Coast {
    Cap("SMOOTHNESS",230,234);Cap("DETAIL",646,234);
    Number("Real frame limit","Frames the game draws",230,263,p.Cap,new[]{30,40,60},v=>p.Cap=v," FPS");
    if(opt.Launcher==0&&Machine.Gen)
-    Cycle("Frame generation",p.Neural?"Choosing a rate turns DLSS 5 off":"DLSS multiplier",230,330,382,
-     new[]{"Off","2×","3×","4×"},Array.IndexOf(VodkaFrames.Choices,p.Factor(0)),i=>{p.Neural=false;p.VodkaFactor=VodkaFrames.Choices[i];});
+    Cycle("Frame generation",p.Neural?"3× or 4× turns DLSS 5 off":"DLSS multiplier",230,330,382,
+     new[]{"Off","2×","3×","4×"},Array.IndexOf(VodkaFrames.Choices,p.Factor(0)),i=>{
+      int factor=VodkaFrames.Choices[i];
+      if(p.Neural&&(factor==0||factor==2&&VodkaFrames.PairIssue()=="")){
+       p.NeuralPair=factor==2;if(p.NeuralPair)p.Reflex=true;
+      }else{p.Neural=p.NeuralPair=false;p.VodkaFactor=factor;}
+     });
    else Toggle("Frame generation",Machine.Gen?"Add a frame between real frames":"Requires a compatible RTX GPU",230,330,382,p.Generation,v=>p.Generation=v,Machine.Gen);
-   Toggle("NVIDIA Reflex","Reduce input delay",230,397,382,p.Reflex,v=>p.Reflex=v,Machine.Dlss);
+   Toggle("NVIDIA Reflex","Reduce input delay",230,397,382,p.Reflex,v=>p.Reflex=v,Machine.Dlss&&!(opt.Launcher==0&&p.Neural&&p.NeuralPair));
    Toggle("Motion blur","Soften movement while driving",230,464,382,p.Blur,v=>p.Blur=v);
    Toggle("Full textures","Keep fine detail on surfaces",646,263,382,p.Full,v=>p.Full=v);
    Values("Sharpness","Bring out edges",646,330,p.Sharp,new[]{"default","off","0.1","0.2","0.3","0.4","0.5","0.6","0.7","0.8","0.9","1"},v=>p.Sharp=v);
@@ -56,9 +61,9 @@ namespace Coast {
    Btn("Distance, crowds & traffic   →",646,467,382,41,()=>{opt.Launcher=0;dirty=true;Go(2);},dim,fg);
    if(opt.Launcher==0&&Machine.Gen){
     bool installed=VodkaFrames.HasNeuralModel();
-    Toggle("DLSS 5 Neural Rendering",installed?"Single pass · Pauses frame generation":"Check the model in VODKA > Runtimes",230,541,382,
-     p.Neural,v=>p.Neural=v,installed||p.Neural);
-    Wrap(p.Neural?"Experimental. Turn off Neural Rendering to restore the last frame setting.":"Use 2× for 60 Hz. Try 3× or 4× on a high refresh display. Reflex helps reduce input delay.",646,545,377,14);
+    Toggle("DLSS 5 Neural Rendering",installed?(p.Neural&&p.NeuralPair?"Single pass with native 2× FG":"Single pass · Experimental"):"Check the model in VODKA > Runtimes",230,541,382,
+     p.Neural,v=>{p.Neural=v;p.NeuralPair=v&&VodkaFrames.PairIssue()=="";if(p.NeuralPair)p.Reflex=true;},installed||p.Neural);
+    Wrap(p.Neural?"Use Off or native 2× with DLSS 5. Turning DLSS 5 off restores the previous multiplier.":"Open GTA 6 Game Mode → DLSS 5 to tune the look. 3× and 4× work separately from Neural Rendering.",646,545,377,14);
    }else Tip(541,100,small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+Machine.Picture(opt),
     Recommendation()+(Machine.Gen?" Aim for 30 real FPS with 2× generation.":" Keep generation off for this GPU.")+" Lower distance if busy streets slow down.");
   }

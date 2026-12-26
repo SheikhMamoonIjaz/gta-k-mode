@@ -15,9 +15,9 @@ namespace Coast {
   public bool Generation=true, Reflex=true, Full=true, Blur=false, Vertical=false, HDR=false;
   public bool Windowed=false;
   public int VodkaFactor=-1;
-  public bool Neural=false;
+  public bool Neural=false,NeuralPair=false;
   [ScriptIgnore] public int PreferredFactor{get{return VodkaFactor<0?(Generation?2:0):VodkaFactor;}}
-  public int Factor(int launcher){return launcher==0?(Neural?0:PreferredFactor):(Generation?2:0);}
+  public int Factor(int launcher){return launcher==0?(Neural?(NeuralPair?2:0):PreferredFactor):(Generation?2:0);}
   public string FrameText(int launcher){return Factor(launcher)==0?"Off":Factor(launcher)+"×";}
   public string Sharp="default",Hud="default",Gamma="default",Placement="default";
   public int Workers=8;
@@ -195,9 +195,11 @@ namespace Coast {
    s=SetIni(s,"frame_generator",Machine.Dlss||Testing?"dlss":"fsr");
    if(index==1){
     if(!Testing&&!Machine.Gen&&(p.PreferredFactor>2||p.Neural))throw new InvalidDataException("Select a supported VODKA graphics mode on this GPU.");
-    s=VodkaFrames.Apply(s,p.PreferredFactor,p.Neural);
+    // Both VODKA views read the look from one per-display editor.
+    var look=p.Neural&&!Testing&&File.Exists(DeskPlan.Settings)?DeskPlan.Load(DeskPlan.Settings).Picture(opts.Screen).Look:null;
+    s=VodkaFrames.Apply(s,p.PreferredFactor,p.Neural,p.NeuralPair,look);
    }else s=SetIni(s,"frame_generation",p.Generation?"2x":"off");
-   s=SetIni(s,"reflex",p.Reflex?"on":"off");s=SetIni(s,"texture_detail",p.Full?"full":"1 level down");
+   s=SetIni(s,"reflex",p.Reflex||index==1&&p.Neural&&p.NeuralPair?"on":"off");s=SetIni(s,"texture_detail",p.Full?"full":"1 level down");
    return s;
   }
   static string Value(string ini,string key){
@@ -240,7 +242,8 @@ namespace Coast {
    if(i==0){
     if(!new[]{"off","default","2x","3x","4x"}.Contains(rate))throw new InvalidDataException("Unsupported VODKA frame multiplier.");
     p.Neural=Optional(settings,"neural_rendering","off")=="on";
-    if(rate.EndsWith("x"))p.VodkaFactor=int.Parse(rate.Substring(0,1));
+    p.NeuralPair=p.Neural&&rate=="2x";
+    if(rate.EndsWith("x")&&!p.Neural)p.VodkaFactor=int.Parse(rate.Substring(0,1));
     else if(!p.Neural)p.VodkaFactor=0;
    }else{
     if(rate!="2x"&&rate!="off"&&rate!="default")throw new InvalidDataException("LarpCity supports 2× generation or Off.");
@@ -386,7 +389,7 @@ namespace Coast {
       throw new IOException("Set up this launcher in Updates, then open its own settings once.");
      }
     }
-    if(i==1&&!Testing&&o.Current.Neural)VodkaFrames.CheckModel();
+    if(i==1&&!Testing&&o.Current.Neural)VodkaFrames.CheckModel(o.Current.NeuralPair);
     string path=Paths[i];var before=Read(path);byte[] after;
     if(i==5){
      string normalized=Format(o);
@@ -490,7 +493,14 @@ namespace Coast {
    }else{
     if(i==0)Official.CheckGame();
     var p=i==0?Official.Request(true):new ProcessStartInfo(Targets[i]){WorkingDirectory=Path.GetDirectoryName(Targets[i]),UseShellExecute=false};
-    if(i==0&&o.Banner)p.EnvironmentVariables["LARP_PIPELINE_BANNER"]="startup";
+    if(i==0){
+     p.EnvironmentVariables.Remove("LARP_NR_DIRECT_LEGACY");
+     if(o.Current.Neural){
+      p.EnvironmentVariables.Remove("LARP_MFG_UNLOCKER");
+      p.EnvironmentVariables.Remove("LARP_DLSS_INT8_FG");
+     }
+     if(o.Banner)p.EnvironmentVariables["LARP_PIPELINE_BANNER"]="startup";
+    }
     if(i==1&&o.Runner==Community){
      if(!SupportsCommunity())throw new IOException("Check the Americas and LarpCity installation folders.");
      CheckPath();p.Arguments="--play cnf-community --console "+(o.SeriesS?"s":"x")+" --exit-on-close";
@@ -531,6 +541,9 @@ namespace Coast {
     trial.Current.Neural=true;Commit(Plan(trial,0));ReadProfile(trial,0);
     Assert(trial.Current.Neural&&trial.Current.Factor(0)==0&&trial.Current.PreferredFactor==f&&
      Value(File.ReadAllText(Files[1]),"neural_rendering_passes")=="1x","Neural switch and remembered multiplier");
+    trial.Current.NeuralPair=true;Commit(Plan(trial,0));ReadProfile(trial,0);
+    Assert(trial.Current.Neural&&trial.Current.Factor(0)==2&&trial.Current.PreferredFactor==f&&
+     Value(File.ReadAllText(Files[1]),"frame_generation")=="2x","Native paired frame rate");
    }
    Commit(Plan(o,0));
    var all=Files.Select(f=>File.ReadAllText(f)).ToArray();

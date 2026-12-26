@@ -9,7 +9,7 @@ try{
  $null=[IO.Directory]::CreateDirectory("$out\KMode")
  $images=@('K.ico','K.png','Moon.png','Sun.png')
  foreach($img in $images){Copy-Item -LiteralPath "assets\$img" -Destination "$out\KMode" -Force}
- $sources=@('Actions','Hub','Pages','Profiles','Displays','Integrations','Packages','Updates','FileBatch','Notifications','Machine','Vodka','PixelUI','Arcade','Controller','Live','Telemetry','DeskApps','DeskMemory','DeskDevices','DeskPlan','DeskBudget','DeskLaunch','DeskShaders','GameDesk','DeskViews','DeskStudio','Version') | ForEach-Object {"src\$_.cs"}
+ $sources=@('Actions','Hub','Pages','Profiles','Displays','Integrations','Packages','Updates','FileBatch','Notifications','Machine','Vodka','PixelUI','Arcade','Controller','Live','Telemetry','DeskApps','DeskMemory','DeskDevices','DeskPlan','NeuralGraphics','DeskNeural','DeskBudget','DeskLaunch','DeskShaders','GameDesk','DeskViews','DeskStudio','Version') | ForEach-Object {"src\$_.cs"}
  & "$fx\csc.exe" /nologo /target:winexe /main:Coast.Hub /platform:x64 /optimize+ /win32icon:assets\K.ico "/out:$out\GTA K Mode.exe" $refs $sources
  if($LASTEXITCODE -ne 0){throw 'GTA K Mode build failed.'}
  & "$fx\csc.exe" /nologo /target:winexe /platform:x64 /main:KModeMonitor.SessionHost /r:System.Management.dll /optimize+ "/out:$out\KMonitor.exe" /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll src\Telemetry.cs src\SessionHost.cs src\DeskApps.cs src\DeskMemory.cs src\Version.cs
@@ -24,7 +24,7 @@ try{
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $release=Join-Path $PSScriptRoot 'release'
   $null=[IO.Directory]::CreateDirectory($release)
-  $zip=Join-Path $release 'GTA-K-Mode-3.5.0-Windows-x64.zip'
+  $zip=Join-Path $release 'GTA-K-Mode-3.6.0-Windows-x64.zip'
   $tmp=Join-Path $out ('package-'+[guid]::NewGuid().ToString('N')+'.zip')
   $file=[IO.Compression.ZipFile]::Open($tmp,'Create')
   try{

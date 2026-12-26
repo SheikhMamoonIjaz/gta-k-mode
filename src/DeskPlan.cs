@@ -7,36 +7,24 @@ using System.Web.Script.Serialization;
 using KModeMonitor;
 
 namespace Coast {
- // Shared translation for both launchers. A stored multiplier is a preference.
- // Neural Rendering temporarily takes priority and never runs with generation.
- internal static class VodkaFrames {
-  internal static readonly int[] Choices={0,2,3,4};
-  internal static string Value(int factor,bool neural){
-   if(!Choices.Contains(factor))throw new InvalidDataException("Choose Off, 2×, 3× or 4× for frame generation.");
-   return neural||factor==0?"off":factor+"x";
-  }
-  internal static bool HasNeuralModel(){
-   try{return new FileInfo(Path.Combine(Sync.V,@"dlss\nvngx_dlssnr.dll")).Length>0;}catch{return false;}
-  }
-  internal static void CheckModel(){
-   if(!Machine.Dlss||!HasNeuralModel())throw new IOException("DLSS 5 needs the NVIDIA model. Check System > Runtimes in VODKA.");
-  }
-  internal static string Apply(string text,int factor,bool neural){
-   text=Sync.SetIni(text,"frame_generation",Value(factor,neural));
-   if(neural||System.Text.RegularExpressions.Regex.IsMatch(text,@"(?im)^\s*neural_rendering\s*="))
-    text=Sync.SetIni(text,"neural_rendering",neural?"on":"off");
-   if(neural)text=Sync.SetIni(text,"neural_rendering_passes","1x");
-   return text;
-  }
- }
  internal sealed class DeskPicture {
   public int Draw=60,Crowd=40,Traffic=40;
   public bool Ultra=false,Full=true,Neural=false;
   public int Frames=2,Budget=0;
-  public bool Soft=false;
-  public void Choose(int value){VodkaFrames.Value(value,false);Frames=value;Neural=false;}
+  public bool Soft=false,Paired=false,QuickStart=false;
+  public NeuralLook Look=new NeuralLook();
+  [ScriptIgnore] public int Effective{get{return Neural?(Paired?2:0):Frames;}}
+  public void SetNeural(bool on,bool native){
+   Neural=on;Paired=on&&native;
+  }
+  public void SetFrames(int factor,bool native){
+   if(Neural&&(factor==0||factor==2&&native)){Paired=factor==2;return;}
+   Choose(factor);
+  }
+  public void Choose(int value){VodkaFrames.Value(value,false);Frames=value;Neural=Paired=false;}
   public void Check(){
-   VodkaFrames.Value(Frames,Neural);
+   VodkaFrames.Value(Frames,Neural,Paired);
+   if(Look==null)Look=new NeuralLook();Look.Check();
    if(Budget<0||Budget>2)throw new InvalidDataException("Choose a valid VRAM setting.");
    if(!new[]{40,60,80}.Contains(Draw)||!new[]{25,40,65}.Contains(Crowd)||!new[]{25,40,65}.Contains(Traffic))
     throw new InvalidDataException("Check the saved world detail settings.");
@@ -52,7 +40,7 @@ namespace Coast {
     {"traffic_density",Traffic+"%"},{"motion_blur","off"},{"perf_overlay","off"},{"perf_alerts","off"}
    };
    foreach(var edit in edits)current=Sync.SetIni(current,edit.Key,edit.Value);
-   return VodkaFrames.Apply(current,Frames,Neural);
+   return VodkaFrames.Apply(current,Frames,Neural,Paired,Look);
   }
  }
  internal sealed class DeskPlan {
@@ -60,18 +48,56 @@ namespace Coast {
   public DeskPicture InternalPicture=new DeskPicture(),ExternalPicture=new DeskPicture();
   internal DeskPicture Picture(int display){return display==0?InternalPicture:ExternalPicture;}
   internal void ApplyPicture(int display){
-   if(!KeepDlss)return;
+   var change=PictureChange(display);
+   if(change!=null)Sync.CommitPicture(change);
+  }
+  Sync.Change PictureChange(int display){
+   if(!KeepDlss)return null;
    if(!Machine.Dlss||!Machine.Gen)throw new IOException("Check your NVIDIA GPU or switch off automatic graphics in Graphics.");
    string reason=Check();if(reason!="")throw new IOException(reason);
    foreach(var dll in new[]{@"dlss\nvngx_dlss.dll",@"dlss\nvngx_dlssd.dll",@"streamline\nvngx_dlssg.dll",@"streamline\sl.reflex.dll"})
     if(!File.Exists(Path.Combine(Sync.V,dll)))throw new IOException("Repair DLSS and Streamline in VODKA before using this preset.");
-   if(Picture(display).Neural)VodkaFrames.CheckModel();
+   if(Picture(display).Neural)VodkaFrames.CheckModel(Picture(display).Paired);
    var before=File.ReadAllBytes(Sync.Files[1]);
    string s=new System.Text.UTF8Encoding(false,true).GetString(before).TrimStart('\uFEFF');
    string result=Picture(display).Render(s,Cap(display));
-   if(result==s)return;
+   if(result==s)return null;
    var after=Sync.Bytes(result,before.Take(3).SequenceEqual(new byte[]{239,187,191}));
-   Sync.CommitPicture(new Sync.Change{Id=1,Before=before,After=after});
+   return new Sync.Change{Id=1,Before=before,After=after};
+  }
+  // Uses the same translation and request as Play, without committing files or starting a process.
+  internal string Review(List<Output> outputs){
+   string failure=Check();if(failure!="")throw new IOException(failure);
+   var rows=new List<string>();
+   for(int index=0;index<2;index++){
+    string size=index==0?"1080p":"1440p";
+    var p=Picture(index);
+    var planned=PictureChange(index);
+    if(!outputs.Any(x=>x.Match==index)){rows.Add(size+"   ·   Display disconnected");continue;}
+    var copy=(DeskPlan)MemberwiseClone();copy.Auto=false;copy.Screen=index;
+    var request=copy.Prepare(outputs);
+    var env=request.EnvironmentVariables;
+    string mode="VODKA settings";
+    if(KeepDlss){
+     mode=p.Neural?(p.Paired?"Neural + 2×":"Neural only"):p.Frames>0?p.Frames+"× FG":"FG off";
+     if(p.Neural){
+      var ini=planned==null?File.ReadAllText(Sync.Files[1]):System.Text.Encoding.UTF8.GetString(planned.After);
+      foreach(var expected in new[]{"frame_generation="+(p.Paired?"2x":"off"),"neural_rendering=on","neural_rendering_passes=1x",
+       "frame_generator=dlss","reflex=on","neural_rendering_style="+p.Look.Style,"neural_rendering_strength="+p.Look.Strength}){
+       var pair=expected.Split('=');
+       if(!System.Text.RegularExpressions.Regex.IsMatch(ini,@"(?im)^[ \t]*"+pair[0]+@"[ \t]*=[ \t]*"+pair[1]+@"[ \t]*(?:[;#].*)?\r?$"))
+        throw new InvalidDataException(size+" has a conflicting setting for "+pair[0]);
+      }
+      if(env.ContainsKey("LARP_MFG_UNLOCKER")||env.ContainsKey("LARP_NR_DIRECT_LEGACY")||env.ContainsKey("LARP_DLSS_INT8_FG"))
+       throw new InvalidDataException("An incompatible frame generation option was requested.");
+     }
+    }
+    if(env["LARP_RESOLUTION"]!=(index==0?"1920x1080":"2560x1440")||env["LARP_FRAME_RATE"]!=Cap(index).ToString()||
+       env["LARP_LAZY_PIPELINES"]!=(p.QuickStart?"1":"0")||env["LARP_GAME_DIR"]!=Integrations.GameDir)
+     throw new InvalidDataException("Display and runtime settings differ. Rescan game files.");
+    rows.Add(size+"   ·   "+Cap(index)+" FPS   ·   "+mode+"   ·   "+(p.QuickStart?"Quick start":"Smooth play"));
+   }
+   return String.Join(Environment.NewLine,rows);
   }
   public bool AutoClose=true, Offline=true, Quiet=true, Auto=true;
   public bool Focus{get{return AutoClose||Offline;}}
@@ -131,6 +157,7 @@ namespace Coast {
     WorkingDirectory=Sync.V,UseShellExecute=false,CreateNoWindow=true};
    var env=start.EnvironmentVariables;
    env["LARP_DATA_DIR"]=Integrations.VData;
+   env["LARP_GAME_DIR"]=Integrations.GameDir;
    object cache;
    if(paths.TryGetValue("cacheDir",out cache)&&cache is string&&Path.IsPathRooted((string)cache)&&Directory.Exists((string)cache))
     env["LARP_CACHE_DIR"]=(string)cache;
@@ -142,13 +169,23 @@ namespace Coast {
    object enabled,library;
    var local=Path.Combine(Sync.V,@"mfg\MFGUnlocker.dll");
    env.Remove("LARP_NR_DIRECT_LEGACY");
-   if(KeepDlss&&(Picture(profile).Neural||Picture(profile).Frames==0))
-    env.Remove("LARP_MFG_UNLOCKER");
-   else if(launch.TryGetValue("useMfgUnlocker",out enabled)&&true.Equals(enabled)&&
+   env.Remove("LARP_MFG_UNLOCKER");
+   // Ada and Blackwell have a native 2x path. Never carry an unlocker into a neural session.
+   var pic=Picture(profile);
+   bool nativeOnly=KeepDlss&&(pic.Neural||pic.Frames<=2);
+   if(!KeepDlss){
+    string ini=File.ReadAllText(Sync.Files[1]);
+    nativeOnly=System.Text.RegularExpressions.Regex.IsMatch(ini,@"(?im)^\s*neural_rendering\s*=\s*on\b")||
+     System.Text.RegularExpressions.Regex.IsMatch(ini,@"(?im)^\s*frame_generation\s*=\s*(off|2x)\b");
+   }
+   if(nativeOnly)env.Remove("LARP_DLSS_INT8_FG");
+   if(KeepDlss&&pic.Neural){
+    VodkaFrames.CheckModel(pic.Paired);
+   }
+   if(!nativeOnly&&launch.TryGetValue("useMfgUnlocker",out enabled)&&true.Equals(enabled)&&
       launch.TryGetValue("mfgUnlocker",out library)&&String.Equals(library as string,local,StringComparison.OrdinalIgnoreCase)&&File.Exists(local))
     env["LARP_MFG_UNLOCKER"]=local;
    SetVideo(start,target);
-   var pic=Picture(profile);
    DeskBudget.Apply(start,pic.Budget,Machine.CanRT?Machine.Video:0);
    if(pic.Soft)env["LARP_SECONDARY_MIP_BIAS"]="soft";
    return start;
@@ -163,7 +200,7 @@ namespace Coast {
    env["LARP_FRAME_RATE"]=Cap(i).ToString();
    env["LARP_PERF_OVERLAY"]="off";
    env["LARP_PIPELINE_BANNER"]="startup";
-   env["LARP_LAZY_PIPELINES"]="0";
+   env["LARP_LAZY_PIPELINES"]=Picture(i).QuickStart?"1":"0";
    env["LARP_HOST_RAM_FLOOR_MB"]=Threshold(i).ToString();
    env["LARP_IN_WORLD_PIPELINE_WORKERS"]="2";
   }
@@ -224,14 +261,48 @@ namespace Coast {
      plan.Save(testFile);plan=Load(testFile);
      check(plan.ExternalPicture.Neural&&plan.ExternalPicture.Frames==factor&&!plan.InternalPicture.Neural&&plan.InternalPicture.Frames==2,"Profile isolation");
     }
+    var mix=plan.ExternalPicture;
+    mix.SetNeural(true,true);
+    mix.Look.Strength="80%";mix.Look.Style="cinematic";
+    plan.Save(testFile);plan=Load(testFile);mix=plan.ExternalPicture;
+    var pair=mix.Render(ini,40);
+    check(mix.Paired&&mix.Effective==2&&mix.Frames==4&&pair.Contains("frame_generation = 2x")&&
+     pair.Contains("neural_rendering = on")&&pair.Contains("neural_rendering_passes = 1x")&&
+     pair.Contains("neural_rendering_style = cinematic")&&pair.Contains("neural_rendering_strength = 80%")&&
+     pair.Contains("neural_rendering_auto_mask = on")&&pair.Contains("neural_rendering_local_tone = 0%")&&
+     pair.Contains("neural_rendering_skin_detail = auto")&&pair.Contains("neural_rendering_preset = auto")&&
+     pair.Contains("neural_rendering_detail = 40%")&&pair==mix.Render(pair,40)&&
+     plan.InternalPicture.Look.Style=="natural","Neural tuning round-trip");
+    mix.SetFrames(0,true);check(mix.Effective==0&&mix.Neural,"Neural only");
+    mix.SetFrames(2,true);check(mix.Effective==2&&mix.Paired&&mix.Frames==4,"Restore paired mode");
+    mix.SetNeural(false,false);check(mix.Effective==4&&!mix.Paired,"Remember regular frames");
+    mix.SetNeural(true,true);mix.SetFrames(3,true);
+    check(!mix.Neural&&mix.Effective==3,"Prevent 3x combination");
+    mix.SetNeural(true,true);mix.SetFrames(4,true);
+    check(!mix.Neural&&mix.Effective==4,"Prevent 4x combination");
+    mix.QuickStart=true;
+    var quick=new ProcessStartInfo{UseShellExecute=false};plan.SetVideo(quick,qhd);
+    check(quick.EnvironmentVariables["LARP_LAZY_PIPELINES"]=="1"&&!plan.InternalPicture.QuickStart,"Per-screen pipeline mode");
+    mix.QuickStart=false;
+    const string ada="NVIDIA RTX 5000 Ada Generation Laptop GPU";
+    check(VodkaFrames.PairProblem(ada,62140,"0.9.2",true,true)==""&&
+      VodkaFrames.PairProblem(ada,61087,"0.9.2",true,true)!=""&&
+      VodkaFrames.PairProblem("NVIDIA RTX 5000",62140,"0.9.2",true,true)!=""&&
+      VodkaFrames.PairProblem(ada,62140,"0.7.6",true,true)!=""&&
+      VodkaFrames.PairProblem(ada,62140,"0.9.2",false,true)!=""&&
+      VodkaFrames.PairProblem(ada,62140,"0.9.2",true,false)!="","Hardware and runtime gates");
     bool invalid=false;try{VodkaFrames.Value(9,false);}catch(InvalidDataException){invalid=true;}
     check(invalid,"Invalid multiplier");
     bool rejected=false;try{ConsoleName("bad --other");}catch(InvalidDataException){rejected=true;}
     check(rejected,"Console validation");
-    string summary="Both screens, memory tiers, texture settings, Off/2x/3x/4x, DLSS 5 single-pass interlock and preference storage passed.";
+    string summary="Both screens, memory tiers, texture settings, Off/2x/3x/4x, DLSS 5 + native 2x, single pass, tuning and pipeline preferences passed.";
     string issue=Check();
     if(issue==""){
      plan.Screen=1;
+     plan.ExternalPicture.Neural=false;
+     // Request construction remains testable without installing the optional model.
+     if(Machine.Dlss&&VodkaFrames.HasNeuralModel())plan.ExternalPicture.SetNeural(true,VodkaFrames.PairIssue()=="");
+     plan.ExternalPicture.Frames=2;
      var neuralRequest=plan.Prepare(screens);
      check(!neuralRequest.EnvironmentVariables.ContainsKey("LARP_MFG_UNLOCKER")&&
       !neuralRequest.EnvironmentVariables.ContainsKey("LARP_NR_DIRECT_LEGACY"),"Neural launch compatibility");

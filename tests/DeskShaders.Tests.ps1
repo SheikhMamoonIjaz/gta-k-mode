@@ -61,6 +61,17 @@ class Probe {
   Set(links,"GameDir",At("Game Folder"));Set(links,"VData",At("Local data"));
   Set(links,"VConfig",At("launcher-config.json"));Set(links,"VLog",At("previous.log"));
   string log=At("previous.log"),direct=At(@"KMode\DeskRuntime.log");
+  var folders=asm.GetType("Coast.GameFolder",true);
+  var change=folders.GetMethod("Update",BindingFlags.Static|BindingFlags.NonPublic);
+  string fixtureConfig="{\"paths\":{\"gameDir\":\"old\",\"cacheDir\":\"preserved\"},\"launch\":{\"console\":\"series-s\"}}";
+  Directory.CreateDirectory(At(@"moved\game"));
+  File.WriteAllText(At(@"moved\game\game_scarlett_master.exe"),"dummy");
+  string changed=(string)change.Invoke(null,new object[]{fixtureConfig,At("moved")});
+  Check(changed.Contains("preserved")&&changed.Contains("series-s")&&changed.Contains(@"moved\\game")&&
+    (string)change.Invoke(null,new object[]{changed,At(@"moved\game")})==changed,"game folder selection");
+  bool rejected=false;
+  try{change.Invoke(null,new object[]{fixtureConfig,At("Other")});}catch(TargetInvocationException e){rejected=e.InnerException is IOException;}
+  Check(rejected,"reject missing game folder");
   var missing=Call("ReadLogs",log,direct);
   Check(Field<long>(missing,"Hits")==0&&!Field<bool>(missing,"Warning"),"unknown counters");
   string old="[launcher] Play test\nshader_hits=4 shader_misses=3 damaged=2 write_failed=1\n";
@@ -69,6 +80,14 @@ class Probe {
   var current=Call("ReadLogs",log,direct);
   Check(Field<long>(current,"Hits")==24342&&Field<long>(current,"Misses")==1&&Field<long>(current,"Damaged")==0&&
    Field<bool>(current,"LowMemory")&&Field<bool>(current,"Warning"),"latest checkpoint only");
+  File.WriteAllText(direct,"DLSS neural rendering: selected runtime route=OpenNrDirect\nDLSS frame generation: on, 1 generated to each frame of the title (2x)\n");
+  File.SetLastWriteTimeUtc(log,DateTime.UtcNow.AddMinutes(-1));
+  var probe=Call("ReadLogs",log,direct);
+  Check(Field<string>(probe,"NeuralState")=="Unconfirmed"&&Field<string>(probe,"GenerationState").StartsWith("2"),"model selection is not evaluation");
+  File.AppendAllText(direct,"DLSS neural rendering: the first frame was evaluated\n");
+  Check(Field<string>(Call("ReadLogs",log,direct),"NeuralState")=="Evaluated","first evaluated frame");
+  File.AppendAllText(direct,"DLSS neural rendering: openNR paused to avoid a known GPU hang\n");
+  Check(Field<string>(Call("ReadLogs",log,direct),"NeuralState").Contains("MFG"),"pause overrides success");
   File.WriteAllText(direct,"");
   Check(Field<long>(Call("ReadLogs",log,direct),"Hits")==24342,"skip empty direct log");
   File.WriteAllText(direct,"shader_hits=52 shader_misses=2 shader_store_failures=1 damaged=1 write_failed=2");
@@ -84,7 +103,10 @@ class Probe {
   Check(psi.FileName==At(@"VODKA\vodka.exe")&&psi.WorkingDirectory==At("VODKA")&&psi.CreateNoWindow&&!psi.UseShellExecute&&
    psi.EnvironmentVariables["LARP_CACHE_DIR"]==At("Shared cache")&&psi.EnvironmentVariables["LARP_DATA_DIR"]==At("Local data")&&
    psi.Arguments=="prepare-shaders \""+At("Game Folder")+"\" --prepare-mode balanced","validated preparation request");
-  Check(Field<bool>(Finish(Call("ReadAsync")),"CanPrepare"),"idle check");
+  Directory.CreateDirectory(At(@"Shared cache\pipelines"));
+  File.WriteAllText(At(@"Shared cache\pipelines\drawn-pipelines.txt"),"garbage\n"+new string('a',32)+"\n"+new string('a',32)+"\n"+new string('b',32));
+  var idle=Finish(Call("ReadAsync"));
+  Check(Field<bool>(idle,"CanPrepare")&&Field<string>(idle,"Cache").Contains("2 pipeline records"),"idle and unique pipeline count");
   var first=Call("PrepareAsync",false);
   Check(!Field<bool>(Finish(Call("PrepareAsync",false)),"Success"),"duplicate blocked");
   var done=Finish(first);

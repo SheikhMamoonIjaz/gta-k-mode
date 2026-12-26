@@ -24,6 +24,7 @@ namespace Coast {
   public static string Device="Windows graphics";
   public static int Video;
   public static bool Dlss,CanRT,Gen;
+  public static int NvidiaDriver;
   public static string[] Modes={"Recommended","Low","Balanced","High","Ultra","Ultra RT"};
   public static string Picture(Options o){
    if(o.Launcher==0&&o.Current.Quality)return Dlss?"DLSS Quality":"FSR Quality";
@@ -44,6 +45,9 @@ namespace Coast {
        var value=d.GetValue("HardwareInformation.qwMemorySize");
        long n=value is long?(long)value:value is byte[]&&((byte[])value).Length>=8?BitConverter.ToInt64((byte[])value,0):0;
        Video=(int)(n/1048576);Device=name;best=priority;Dlss=nv;CanRT=rt;
+       Version driver;
+       NvidiaDriver=nv&&Version.TryParse(Convert.ToString(d.GetValue("DriverVersion")),out driver)&&driver.Revision>=0?
+        (driver.Build%10)*10000+driver.Revision:0;
        Gen=nv&&Regex.IsMatch(name,@"(?:RTX\s+(?:[45]\d{3}|PRO\s+)|Ada|Blackwell)",RegexOptions.IgnoreCase);
       }
      }catch{}

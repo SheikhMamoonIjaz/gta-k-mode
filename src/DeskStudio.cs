@@ -29,10 +29,11 @@ namespace Coast {
    foreach(var item in KModeMonitor.App.Apps)plan.Selected[item.key]=true;
    plan.InternalPicture.Budget=1;
    plan.ExternalPicture.Budget=2;plan.ExternalPicture.Soft=true;plan.ExternalPicture.Frames=3;
+   plan.ExternalPicture.SetNeural(true,true);
    previous=new Session{seconds=2460,vram=9824,vramTotal=16384,ramFree=2752,temp=74,pipelineHitches=3,worstPipelineWaitMs=51};
    shaders=new DeskShaders.Report{Headline="Shader cache reused",Cache="18,406 hits · 2 misses · 0 write errors · 0 damaged",
     Detail="No cache errors in this checkpoint. New scenes or settings may still trigger compilation.",
-    LastRun="Demo session   ·   Game Mode log",CanPrepare=true,measured=true};
+    LastRun="Demo session   ·   Game Mode log",NeuralState="Evaluated",GenerationState="2× enabled",CanPrepare=true,measured=true};
    ram=new DeskMemory.Snapshot{Valid=true,TotalGiB=16,AvailableGiB=10.2,BackgroundGiB=5.8};
    mode="normal";version="0.9.2";active=restore=playing=false;issue="";
   }
@@ -91,7 +92,7 @@ namespace Coast {
     var result=await DeskShaders.ReadAsync();
     if(current==revision)shaders=result;
    }catch(Exception e){if(current==revision)shaders=new DeskShaders.Report{Headline="Could not read shader log",Detail=e.Message,Warning=true};}
-   finally{if(current==revision){scanning=false;if(!closed&&page==6)Draw();}}
+   finally{if(current==revision){scanning=false;if(!closed&&(page==6||page==7))Draw();}}
   }
   async void PrepareShaders(){
    if(busy||readonlyPreview||preparing||scanning||!shaders.CanPrepare)return;

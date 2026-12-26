@@ -18,6 +18,7 @@ namespace Coast {
     Cache="No counters recorded",LastRun="No recent log",BlockReason="";
    public bool CanPrepare,Warning,Success,LowMemory;
    public long Hits,Misses,Failures,Damaged;
+   public string NeuralState="Unconfirmed",GenerationState="Unconfirmed";
    internal bool measured,error;
   }
   const string PrepLock=@"Local\GTAKMode.ShaderPreparation",SessionLock=@"Local\GTAKMode.NativeSession.v32",
@@ -32,6 +33,21 @@ namespace Coast {
   static readonly Regex Counts=new Regex(@"\b(shader_hits|shader_misses|shader_store_failures|damaged|write_failed)=(\d{1,15})\b",
    RegexOptions.CultureInvariant);
   static void InspectLine(Report r,string line){
+   // A detected DLL, a successful capability probe and a created feature are not proof of evaluation.
+   if(line.Contains("DLSS neural rendering:")){
+    if(line.Contains("the first frame was evaluated"))r.NeuralState="Evaluated";
+    else if(line.Contains("openNR paused"))r.NeuralState="Paused by MFG";
+    else if(line.Contains("paused for GPU memory"))r.NeuralState="Paused for VRAM";
+    else if(line.Contains("resuming with fresh guides"))r.NeuralState="Resuming";
+    else if(line.Contains("direct load failed")||line.Contains("refused an evaluation")||line.Contains("off for the rest"))r.NeuralState="Unavailable";
+    else if(line.Contains("off;"))r.NeuralState="Off";
+   }
+   if(line.Contains("DLSS frame generation:")){
+    var m=Regex.Match(line,@"DLSS frame generation: on, .*?\(([234])x\)");
+    if(m.Success)r.GenerationState=m.Groups[1].Value+"× enabled";
+    else if(line.Contains("DLSS frame generation: off"))r.GenerationState="Off";
+    else if(line.Contains("DLSS frame generation: running status=0x0")&&r.GenerationState=="Unconfirmed")r.GenerationState="Running";
+   }
    if(line.IndexOf("throttling bulk compile",StringComparison.OrdinalIgnoreCase)>=0||
       line.IndexOf("low Windows memory headroom",StringComparison.OrdinalIgnoreCase)>=0)r.LowMemory=true;
    if(line.IndexOf("shader_hits=",StringComparison.Ordinal)>=0){
@@ -94,7 +110,7 @@ namespace Coast {
        string line=block.Substring(pos,end-pos);pos=end+1;
        if(line.StartsWith("[launcher] Play ",StringComparison.Ordinal)&&!line.StartsWith("[launcher] Play finished",StringComparison.Ordinal))
         r=new Report{LastRun=r.LastRun};
-       else if(line.IndexOf("shader_hits=",StringComparison.Ordinal)>=0||line.Contains("WARN")||line.Contains("ERROR")||line.Contains("FATAL")||line.Contains("throttling bulk compile"))
+       else if(line.Contains("DLSS neural rendering:")||line.Contains("DLSS frame generation:")||line.IndexOf("shader_hits=",StringComparison.Ordinal)>=0||line.Contains("WARN")||line.Contains("ERROR")||line.Contains("FATAL")||line.Contains("throttling bulk compile"))
         InspectLine(r,line);
       }else pos=end+1;
      }
@@ -115,13 +131,23 @@ namespace Coast {
    return new Report{Headline=title,Detail=detail,BlockReason=detail,Warning=true};
   }
   static Report Latest(){return ReadLogs(Integrations.VLog,Path.Combine(Sync.Root,@"KMode\DeskRuntime.log"));}
+  static void AppendPipelineCount(Report r,ProcessStartInfo request){
+   try{
+    string path=Path.Combine(request.EnvironmentVariables["LARP_CACHE_DIR"],"pipelines","drawn-pipelines.txt");
+    if(!File.Exists(path)||new FileInfo(path).Length>4*1024*1024)return;
+    var entries=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var valid=new Regex("^[0-9a-fA-F]{32}$",RegexOptions.CultureInvariant);
+    foreach(string row in File.ReadLines(path))if(valid.IsMatch(row))entries.Add(row);
+    if(entries.Count>0)r.Cache+=" · "+entries.Count.ToString("N0",CultureInfo.InvariantCulture)+" pipeline records";
+   }catch(IOException){}catch(UnauthorizedAccessException){}
+  }
   internal static Task<Report> ReadAsync(){
    return Task.Run(()=>{
-    var r=Latest();r.BlockReason=Blocked(false);r.CanPrepare=r.BlockReason.Length==0;return r;
+    var r=Latest();r.BlockReason=Blocked(false,r);r.CanPrepare=r.BlockReason.Length==0;return r;
    });
   }
 
-  static string Blocked(bool ownsGates){
+  static string Blocked(bool ownsGates,Report report=null){
    if(!ownsGates&&Busy)return "Shader preparation is already running.";
    if(Integrations.Installing||!ownsGates&&Present(UpdateLock))return "Wait for the launcher update to finish.";
    if(!ownsGates&&Sync.Armed()||Sync.InGame())return "Finish the current game or session before preparing shaders.";
@@ -129,7 +155,7 @@ namespace Coast {
    if(problem!="")return problem;
    if(Sync.Running(Sync.Targets[0]))return "Close VODKA’s launcher before preparing shaders.";
    if(Sync.Running(DeskPlan.Title))return "Close GTA 6 before preparing shaders.";
-   try{BuildRequest(false);}
+   try{var request=BuildRequest(false);if(report!=null)AppendPipelineCount(report,request);}
    catch(Exception){return "Check VODKA’s game, data and cache folders in Game files.";}
    return "";
   }
@@ -165,7 +191,7 @@ namespace Coast {
    };
    var env=info.EnvironmentVariables;
    env["LARP_DATA_DIR"]=data;env["LARP_CACHE_DIR"]=cache;env["LARP_GAME_DIR"]=game;
-   env.Remove("LARP_NR_DIRECT_LEGACY");env.Remove("LARP_MFG_UNLOCKER");
+   env.Remove("LARP_NR_DIRECT_LEGACY");env.Remove("LARP_MFG_UNLOCKER");env.Remove("LARP_DLSS_INT8_FG");
    foreach(var entry in new Dictionary<string,string>{{"DLSS_PATH","dlss"},{"STREAMLINE_DIR","streamline"},{"FSR_PATH","fsr"}}){
     string folder=Path.Combine(root,entry.Value);
     if(Directory.Exists(folder))env["LARP_"+entry.Key]=folder;
@@ -206,6 +232,7 @@ namespace Coast {
     }else if(result.LowMemory)result.Detail="VODKA finished with reduced compiler activity due to low RAM.";
     else result.Detail="VODKA finished. Some new scenes may still need pipeline compilation.";
     if(!result.measured)result.Cache="Existing cache preserved";
+    AppendPipelineCount(result,request);
     result.CanPrepare=true;
     return result;
    }

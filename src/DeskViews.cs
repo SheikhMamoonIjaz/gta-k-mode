@@ -13,11 +13,12 @@ using App=KModeMonitor.App;
 namespace Coast {
  internal sealed partial class GameDesk {
   new const int Left=240;
-  readonly string[] pages={"Overview","App cleanup","Audio & input","Game files","Graphics","Video memory","Shaders"};
+  readonly string[] pages={"Overview","App cleanup","Audio & input","Game files","Graphics","Video memory","Shaders","DLSS 5"};
   readonly string[] hints={"Choose a screen and prepare your PC for GTA 6.","Choose which apps can close. Save your work before cleanup.",
     "Check your controller, microphone and speakers before play.","Check the local installation and tune each screen separately.","Choose how GTA 6 looks on each screen. Changes save automatically.",
     "Choose how much graphics memory VODKA should aim to use on each display.",
-    "Check for shader errors and prepare the cache before your next drive."};
+    "Check for shader errors and prepare the cache before your next drive.",
+    "Tune the neural image and pair it with native 2× frame generation."};
   string StateName(){
    return mode=="pending"?"Restore needed":mode=="restoring"?"Restoring…":mode=="waiting"?"Waiting for GTA 6":mode=="active"?"Game Mode on":
     mode=="cleanup"?"Apps closed":active?"Game Mode":playing?"Game running":"Normal mode";
@@ -31,13 +32,13 @@ namespace Coast {
    RenderOptions.SetBitmapScalingMode(logo,BitmapScalingMode.NearestNeighbor);Place(logo,21,28,42,42);
    Text("GTA K Mode",74,25,132,19,White,true);
    Text("VERSION  "+typeof(GameDesk).Assembly.GetName().Version.ToString(3),75,53,125,11,Mint,true);
-   string[] icons={"\uE80F","\uE74D","\uE7FC","\uE8B7","\uE790","\uE950","\uE945"};
-   int[] order={0,4,5,6,1,2,3};
+   string[] icons={"\uE80F","\uE74D","\uE7FC","\uE8B7","\uE790","\uE950","\uE945","\uE7C1"};
+   int[] order={0,4,7,5,6,1,2,3};
    for(int row=0;row<order.Length;row++){
     int i=order[row];
     int j=i;string bg=i==page?"#1A3B40":rail,color=i==page?Mint:Soft;
-    var b=Btn("p"+i,pages[i],13,86+row*43,182,40,()=>Navigate(j),bg,color,bg);
-    var c=Inside(b);IconAt(icons[i],14,9,19,color,c);Text(pages[i],45,7,134,15,color,true,"",c);
+    var b=Btn("p"+i,pages[i],13,84+row*38,182,36,()=>Navigate(j),bg,color,bg);
+    var c=Inside(b);IconAt(icons[i],14,7,19,color,c);Text(pages[i],45,5,134,15,color,true,"",c);
    }
    Box(24,392,160,1,Line,Line,0);
    Text("SESSION",25,409,150,12,Dim,true);
@@ -53,20 +54,25 @@ namespace Coast {
    var zoom=Btn("zoom",full?"Exit full screen":"Full screen",20,677,169,38,Fullscreen,rail,Soft,Line);
    var z=Inside(zoom);IconAt(full?"\uE73F":"\uE740",12,9,16,Soft,z);
    Text(full?"Window":"Full screen",41,7,85,14,Soft,true,"",z);Text("F11",128,8,35,13,Dim,false,"",z);
-   Text(page==0?"Play GTA 6":pages[page],Left,20,540,31,White,true);
+   Text(page==0?"Play GTA 6":page==7?"DLSS 5 Neural Rendering":pages[page],Left,20,540,31,White,true);
    Text(hints[page],Left+1,66,684,15,Soft);
    Box(938,31,170,38,issue==""?Deep:Panel,issue==""?"#25514A":Line,19);
    Box(957,46,8,8,issue==""?Mint:Gold,issue==""?Mint:Gold,4);
    Text("VODKA"+(version==""?"":"   "+version),977,39,125,14,issue==""?Mint:Gold,true);
-   if(page==0)Home();else if(page==1)Cleanup();else if(page==2)Input();else if(page==3)Files();else if(page==4)GraphicsPage();else if(page==5)MemoryPage();else ShaderPage();
+   if(page==0)Home();else if(page==1)Cleanup();else if(page==2)Input();else if(page==3)Files();else if(page==4)GraphicsPage();else if(page==5)MemoryPage();else if(page==7)NeuralPage();else ShaderPage();
    Box(Left,626,868,1,Line,Line,0);
    var t=Text("",Left,648,476,14,Soft,false,"notice");t.TextWrapping=TextWrapping.Wrap;t.Height=76;t.IsHitTestVisible=true;
-   if(page==4)Btn("applyPicture","Apply now",729,652,148,58,()=>{
+   if(page==4||page==7)Btn("applyPicture","Apply now",729,652,148,58,()=>{
     if(readonlyPreview)return;
     if(Integrations.Installing||Sync.Armed()||Sync.InGame())throw new IOException("Finish the current session or update before applying.");
     Integrations.Scan();plan.ApplyPicture(editScreen);
     Notice((editScreen==0?"Laptop":"Monitor")+" graphics saved to VODKA. Start GTA 6 uses your active display profile.");
    },"#23334E",White,"#334866","Write this screen’s graphics to VODKA without starting the game.").IsEnabled=plan.KeepDlss&&!busy&&!playing&&!active&&mode!="pending";
+   else if(page==3)Btn("review","Test profiles",729,652,148,58,()=>{
+    if(readonlyPreview)return;
+    Integrations.Scan();Scan();Draw();
+    Notice("Launch settings checked. The game stayed closed.\n"+plan.Review(screens));
+   },"#23334E",White,"#334866","Check both profiles without starting the game or changing VODKA.").IsEnabled=!busy&&!active&&!playing;
    else if(page==5)Btn("pictureLink","Graphics",729,652,148,58,()=>Navigate(4),"#23334E",White,"#334866");
    else Btn("free","Free RAM",729,652,148,58,()=>Command("DeskRam"),"#23334E",White,"#334866",
     "Ask selected apps to close once. Wi-Fi stays on. Restore now reopens apps.").IsEnabled=!busy&&!active&&mode!="pending"&&plan.Selected.Values.Any(b=>b);
@@ -87,7 +93,7 @@ namespace Coast {
    int picked=plan.Pick(screens);
    var pic=plan.Picture(picked);
    string badge=(picked==0?"1080p":"1440p")+"   /   "+plan.Cap(picked)+" FPS LIMIT";
-   if(plan.KeepDlss)badge+=pic.Neural?"   /   NEURAL":pic.Frames==0?"":"   /   "+pic.Frames+"× FG";
+   if(plan.KeepDlss)badge+=pic.Neural?(pic.Paired?"   /   NR + 2×":"   /   NEURAL"):pic.Frames==0?"":"   /   "+pic.Frames+"× FG";
    Box(Left+14,213,246,29,"#100F23","#100F23",6);
    Text(badge,Left+25,218,230,13,Gold,true);
    var shortcut=Btn("budgetLink",budgetNames[pic.Budget]+"   →",Left+382,211,144,34,()=>Navigate(5),"#100F23",Mint,"#503F62","Change the video memory target");
@@ -136,9 +142,10 @@ namespace Coast {
     else if(issue!="")msg=issue;
     else if(page==1)msg="Tray apps without a close option use "+ram.Hidden.Sum(g=>g.MiB).ToString("N0")+" MiB. "+(ram.Valid?"Excluding selected apps and the game, about "+Math.Max(0,ram.BackgroundGiB-ram.Optional.Where(g=>plan.Selected[g.Key]).Sum(g=>g.MiB)/1024).ToString("0.0")+" GiB is in use.":"Save prompts need your attention.");
     else if(page==2)msg="Device checks use your Windows defaults. The mic test runs locally for eight seconds and saves no audio.";
-    else if(page==3)msg="These limits apply at launch. See Graphics for DLSS and world detail.";
+    else if(page==3)msg="Test profiles checks settings without opening the game. Pipeline replay applies at the next launch.";
     else if(page==5)msg=plan.KeepDlss?"Settings save automatically. Start GTA 6 applies your active display’s profile. Memory targets are estimates.":"Automatic DLSS settings are off. VODKA keeps your texture choice. Memory targets still apply at launch.";
     else if(page==6)msg=preparing?"Preparing shaders. Leave this window open until VODKA finishes.":"Preparation keeps your existing cache. New areas may still need to compile shaders while you play.";
+    else if(page==7)msg=NeuralStatus();
     else if(page==4)msg=plan.KeepDlss?"Apply now writes this profile to VODKA. Start GTA 6 uses the active display’s settings.":"Automatic graphics are off. Start GTA 6 keeps VODKA’s existing picture choices.";
     else msg=plan.Focus?"Save your work first. "+(plan.AutoClose?"Selected apps will close. ":"")+(plan.Offline?"Wi-Fi will turn off. ":"")+"Use Restore now to undo.":"Normal launch keeps your apps and Wi-Fi as they are.";
    }
@@ -226,23 +233,26 @@ namespace Coast {
    Text("DLSS 5 Neural Rendering",710,174,341,17,White,true);
    int col=0;
    foreach(int item in VodkaFrames.Choices){
-    int factor=item;bool selected=(pic.Neural?0:pic.Frames)==factor;
+    int factor=item;bool selected=pic.Effective==factor;
     string titleText=factor==0?"Off":factor+"×";
     var choice=Btn("factor"+factor,titleText,259+col++*98,204,89,38,()=>{
-     pic.Choose(factor);Save();
+     pic.SetFrames(factor,gallery||VodkaFrames.PairIssue()=="");Save();
     },selected?Deep:Panel,selected?Mint:White,selected?Mint:Line,
-     factor==0?"Use only rendered frames":"Use DLSS Frame Generation and switch Neural Rendering off");
+     factor==0?"Use only rendered frames":factor==2?"Use native 2× on compatible hardware":"Use multi-frame generation without Neural Rendering");
     choice.IsEnabled=enabled;AutomationProperties.SetName(choice,"Frame Generation "+titleText+(selected?", selected":""));
    }
    Box(666,178,1,65,Line,Line,0);
    bool installed=gallery||VodkaFrames.HasNeuralModel();
-   Text(!installed?"Model missing":pic.Neural?"Single pass selected":"Experimental  ·  Single pass",710,210,286,14,pic.Neural?Mint:Soft);
-   Switch("neural","DLSS 5 Neural Rendering",1034,202,pic.Neural,()=>{
-    pic.Neural=!pic.Neural;Save();
+   bool pairing=gallery||VodkaFrames.PairIssue()=="";
+   Btn("neuralSettings",!installed?"Model missing  →":pic.Neural?(pic.Paired?"Native 2× + neural  →":"Neural only  →"):"Tune DLSS 5  →",
+    710,204,254,38,()=>Navigate(7),Panel,Mint,Line);
+   Switch("neural","DLSS 5 Neural Rendering",1034,208,pic.Neural,()=>{
+    pic.SetNeural(!pic.Neural,pairing);Save();
    },enabled&&(installed||pic.Neural));
-   Text(!installed?"Check System > Runtimes in VODKA for the Neural Rendering model.":pic.Neural?
-    "Frame Generation is off for compatibility. Turn DLSS 5 off to restore your previous setting.":
-    "Turning on DLSS 5 switches off Frame Generation to avoid a known GPU freeze.",259,251,834,14,pic.Neural?Gold:Soft);
+   Text(!installed?"Check System → Runtimes in VODKA for the Neural Rendering model.":pic.Neural?
+    "One neural pass. Choose Off or native 2× here. 3× and 4× switch off Neural Rendering.":
+    pairing?"DLSS 5 uses native 2×. Your current multiplier returns when you turn DLSS 5 off.":"Open DLSS 5 to check support for native 2× pairing.",
+    259,251,834,14,Soft);
    Text("Image quality",Left,292,420,19,White,true);
    for(int n=0;n<2;n++){
     bool ultra=n==1,on=ultra==pic.Ultra;
@@ -274,7 +284,9 @@ namespace Coast {
     var folder=paths[i];int y=108+i*64;
     Box(Left,y,868,56);
     Text(names[i],260,y+15,146,15,White,true);
-    Text(folder,405,y+16,555,14,Soft);
+    Text(folder,405,y+16,i==1?430:555,14,Soft);
+    if(i==1)Btn("chooseGame","Change",850,y+8,128,40,ChooseGame,Panel,Mint,Line,
+     "Choose the GTA 6 game folder and save it to VODKA.").IsEnabled=!active&&!playing&&!busy&&!readonlyPreview;
     Btn("folder"+i,"Open",991,y+8,101,40,()=>{
      if(Directory.Exists(folder))Process.Start(new ProcessStartInfo(folder){UseShellExecute=true});
     },Panel,Mint,Line,folder).IsEnabled=Directory.Exists(folder);
@@ -287,22 +299,33 @@ namespace Coast {
      Integrations.SetFolder(0,pick.SelectedPath);Scan();Draw();
     }
    }).IsEnabled=!active&&!playing&&!busy;
-   Text("Frame rate limits",Left,362,480,20,White,true);
+   Text("Frame limits and pipeline replay",Left,358,650,20,White,true);
    for(int i=0;i<2;i++){
     int j=i,x=Left+i*441;
-    Box(x,404,427,134);
-    Text(i==0?"Laptop   ·   1080p":"Monitor   ·   1440p",x+20,417,370,17,White,true);
+    var profile=plan.Picture(i);
+    string device=i==0?"Laptop":"Monitor";
+    Box(x,397,427,211);
+    Text(device+(i==0?"   ·   1080p":"   ·   1440p"),x+20,410,237,17,White,true);
+    Text(plan.Threshold(i)+" MiB RAM floor",x+215,413,191,13,Soft).TextAlignment=TextAlignment.Right;
     int k=0;
     foreach(int rate in new[]{30,40,60}){
      int value=rate;bool picked=plan.Cap(i)==rate;
-     Btn("cap"+i+rate,rate+" FPS",x+20+k++*132,457,120,42,()=>{
+     var button=Btn("cap"+i+rate,rate+" FPS",x+20+k++*132,447,120,42,()=>{
       if(j==0)plan.LaptopCap=value;else plan.MonitorCap=value;Save();
-     },picked?Deep:Panel,picked?Mint:White,picked?Mint:Line).IsEnabled=!playing&&!busy;
+     },picked?Deep:Panel,picked?Mint:White,picked?Mint:Line);
+     button.IsEnabled=!playing&&!busy;
+     AutomationProperties.SetName(button,device+" base "+rate+" FPS"+(picked?", selected":""));
     }
-    Text("Low memory threshold    "+plan.Threshold(i)+" MiB",x+20,507,386,14,Soft);
+    for(int n=0;n<2;n++){
+     bool quick=n==1,selected=quick==profile.QuickStart;
+     string caption=quick?"Quick start":"Smooth play";
+     var button=Btn("pipeline"+i+n,caption,x+20+n*198,503,186,43,()=>{profile.QuickStart=quick;Save();},
+      selected?Deep:Panel,selected?Mint:White,selected?Mint:Line);
+     button.IsEnabled=!busy&&!playing;
+     AutomationProperties.SetName(button,device+" "+caption+(selected?", selected":""));
+    }
+    Text(profile.QuickStart?"Start sooner. New areas may stutter.":"Replay the full pipeline list before play.",x+20,563,391,14,Soft);
    }
-   Text("Below this threshold, VODKA can skip optional graphics copies to reduce memory use.",Left,553,868,15,Soft);
-   Text("The frame limit is a target. The Graphics page controls upscaling and frame generation.",Left,580,865,15,Dim);
   }
   void Refresh(){
    if(page==0){

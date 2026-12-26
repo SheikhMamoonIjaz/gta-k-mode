@@ -159,10 +159,10 @@ namespace Coast {
   }
   void Navigate(int n){
    if(page==2&&n!=2){audio.StopMicTest();levelTimer.Stop();}
-   if((n==4||n==5)&&page!=4&&page!=5)editScreen=plan.Pick(screens);
+   if((n==4||n==5||n==7||n==3)&&page!=4&&page!=5&&page!=7&&page!=3)editScreen=plan.Pick(screens);
    page=n;
    if(!gallery&&(n==5||n==6))LoadSession();
-   if(n==6&&!readonlyPreview&&!preparing){ScanShaders();return;}
+   if((n==6||n==7)&&!readonlyPreview&&!preparing){ScanShaders();return;}
    if(n==1)groupOffset=0;
    if(n==2&&!readonlyPreview)levelTimer.Start();
    if(!gallery&&(n==0||n==3))Scan();
@@ -242,7 +242,7 @@ namespace Coast {
     board.Measure(new Size(W,H));board.Arrange(new Rect(0,0,W,H));board.UpdateLayout();
     var image=new RenderTargetBitmap(W,H,96,96,PixelFormats.Pbgra32);image.Render(board);
     var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
-    using(var stream=File.Create(Data(@"QA\"+(gallery?"Gallery":"Desk")+new[]{"Play","Apps","Input","Files","Graphics","Memory","Shaders"}[n]+".png")))encoder.Save(stream);
+    using(var stream=File.Create(Data(@"QA\"+(gallery?"Gallery":"Desk")+new[]{"Play","Apps","Input","Files","Graphics","Memory","Shaders","Neural"}[n]+".png")))encoder.Save(stream);
     foreach(var pair in buttons)if(String.IsNullOrWhiteSpace(AutomationProperties.GetName(pair.Value)))
      throw new Exception("Control needs a label. "+pair.Key);
    }
@@ -263,6 +263,9 @@ namespace Coast {
     click("next");click("back");click("select");
     if(!plan.Selected.Values.All(b=>b))throw new Exception("All apps");
     click("p2");click("p3");click("cap030");click("cap140");
+    click("pipeline11");
+    if(!plan.ExternalPicture.QuickStart||plan.InternalPicture.QuickStart)throw new Exception("Monitor pipeline setting");
+    click("pipeline10");if(plan.ExternalPicture.QuickStart)throw new Exception("Smooth play");
     if(plan.LaptopCap!=30||plan.MonitorCap!=40)throw new Exception("Separate caps");
     click("p4");if(Machine.Gen){click("protect");click("edit1");click("world02");click("quality1");
      click("factor3");if(plan.ExternalPicture.Frames!=3)throw new Exception("3x selection");
@@ -271,6 +274,17 @@ namespace Coast {
       click("neural");if(!plan.ExternalPicture.Neural)throw new Exception("Neural switch");
       click("neural");if(plan.ExternalPicture.Neural||plan.ExternalPicture.Frames!=4)throw new Exception("FG restore");
       click("neural");click("factor3");if(plan.ExternalPicture.Neural)throw new Exception("Mutually exclusive modes");
+      click("neuralSettings");click("neuralMode1");
+      click("style2");click("strength3");click("detail1");click("skin2");click("mask");click("model2");
+      var look=plan.ExternalPicture.Look;
+      if(!plan.ExternalPicture.Neural||look.Style!="cinematic"||look.Strength!="80%"||look.Detail!="20%"||
+         look.Skin!="20%"||look.Mask!="off"||look.Preset!="b")throw new Exception("Neural tuning UI");
+      click("resetLook");if(plan.ExternalPicture.Look.Style!="natural")throw new Exception("Restore Natural");
+      if(VodkaFrames.PairIssue()==""){
+       click("neuralMode2");if(!plan.ExternalPicture.Paired||plan.ExternalPicture.Effective!=2)throw new Exception("Paired control");
+      }
+      click("neuralMode0");if(plan.ExternalPicture.Effective!=3)throw new Exception("Restore FG");
+      click("p4");
      }
      if(plan.InternalPicture.Frames!=2)throw new Exception("Independent frame settings");
      if(plan.ExternalPicture.Draw!=80||!plan.ExternalPicture.Ultra||plan.InternalPicture.Ultra)throw new Exception("Per-screen graphics");}

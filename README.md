@@ -1,6 +1,6 @@
 # GTA K Mode
 
-**Windows x64** · [Download v3.5.0](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.5.0/GTA-K-Mode-3.5.0-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
+**Windows x64** · [Published build v3.5.0](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.5.0/GTA-K-Mode-3.5.0-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
 
 A Windows desktop companion for GTA 6. Choose a launcher and display, run a drive, then check real frame timing and memory pressure. The animated pixel skyline and controller artwork are drawn locally. The launcher window closes during play by default.
 
@@ -44,7 +44,17 @@ The screenshots in this section and the dashboard above use sample session data.
 
 Open **Graphics** in GTA 6 Game Mode or **Graphics → Fine tune** in the classic VODKA hub. Each stores settings per display. Choose Off, 2×, 3× or 4×. The dashboard's **Apply now** writes the edited graphics profile to VODKA while the game is closed. **Start GTA 6** uses the active screen profile when automatic graphics are enabled.
 
-DLSS 5 Neural Rendering is experimental. It requests a single pass and pauses frame generation. Switching it off restores your previous multiplier. Selecting any frame option exits Neural Rendering. VODKA and the installed NVIDIA runtime determine actual availability. Changes take effect when you next start the game.
+### Neural Rendering in 3.6.0
+
+Choose **DLSS 5 → Neural + 2×** for one neural pass with native 2× generation. **Neural only** keeps generated frames off. **DLSS 5 off** restores your saved multiplier. Selecting 3× or 4× exits Neural Rendering because VODKA can pause openNR with multi-frame generation to avoid a GPU hang. No forced compatibility override is used.
+
+The pairing check looks for VODKA 0.9.0 or newer, an RTX Ada or Blackwell adapter, driver 610.88 or newer and the local runtime files. VODKA decides whether the model and driver can process a frame. **Last log** reports evaluation, pauses and frame generation as recorded in a previous run. A detected model alone cannot confirm evaluation.
+
+Both VODKA views read the per-display look from the dashboard. **Restore Natural** sets strength to 60%, detail to 40%, local tone to 0%, skin detail and model to Auto, and automatic masking on.
+
+![Neural Rendering options with sample session data](docs/Neural.png)
+
+In **Game files**, use **Change** to link the game folder or its parent to VODKA. Other launchers retain their own paths. **Test profiles** builds both connected screens' launch requests in memory. **Smooth play** requests full startup pipeline replay. **Quick start** can shift compilation work to the first visit to a scene. **Shaders** counts unique identifiers in the replay list separately from successful cache lookups.
 
 In the classic hub, **Launchers → VODKA → Extra picture** now saves **Render mode** and **Ray Reconstruction** independently per screen. Quality preserves the selected output size while upscaling. LarpCity keeps its own native setting.
 

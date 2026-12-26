@@ -1,4 +1,12 @@
-GTA K MODE    /    3.5.0
+GTA K MODE    /    3.6.0
+
+NEW IN 3.6.0
+- Pair one neural pass with native 2x Frame Generation on compatible RTX GPUs.
+- Use the DLSS 5 page to tune the Natural, Standard or Cinematic look.
+- Check the last log for model evaluation, VRAM pauses and generation status.
+- Test profiles without opening the game or changing VODKA settings.
+- Select the game folder and choose a pipeline replay mode for each display.
+- Keep the regular frame multiplier ready for when Neural Rendering is off.
 
 NEW IN 3.5.0
 - Shaders & VRAM opens the dashboard from the classic hub.

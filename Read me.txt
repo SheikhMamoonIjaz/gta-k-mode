@@ -1,4 +1,4 @@
-GTA K MODE    /    3.5.0    /    Windows x64
+GTA K MODE    /    3.6.0    /    Windows x64
 
 GTA 6 GAME MODE
 Choose Shaders & VRAM in the classic hub or open GTA 6 Game Mode.
@@ -23,11 +23,25 @@ in Shaders to skip new capture. Keep raw logs private.
 Under Graphics, choose a display and enable Apply DLSS at every launch
 to save your preferred VODKA picture when using Start GTA 6. Quality is
 recommended. Ultra Quality increases rendering load. This profile uses
-Reflex and Ray Reconstruction. Choose Off, 2x, 3x or 4x generation, or
-turn on DLSS 5 Neural Rendering for an experimental single pass. This
-turns off generation to prevent a known conflict. Switching it back off
-restores the previous multiplier. VODKA decides runtime availability.
-The classic launcher has these controls under Graphics > Fine tune.
+Reflex and Ray Reconstruction. Use DLSS 5 > Neural + 2x to request one
+neural pass and native 2x Frame Generation on supported RTX hardware.
+Select Neural only to leave out generated frames. Select DLSS 5 off
+to restore your previous frame multiplier. Choosing 3x or 4x in
+Graphics leaves Neural Rendering off because openNR can pause with
+multi-frame generation. The classic hub offers the same pairing under
+Graphics > Fine tune. Both views use the dashboard's look for that screen.
+
+Start with Natural, strength 60%, surface detail 40%, local tone 0%,
+skin detail Auto and auto mask on. Try model B if GPU load is high.
+The runtime decides whether it can apply the model. Last log describes
+an earlier run. Evaluated means VODKA reported processing a frame.
+VODKA can pause the effect during play when graphics memory runs low.
+
+In Game files, select Change to link a game directory to VODKA. The
+folder must contain game_scarlett_master.exe or a game subfolder with
+that file. Test profiles checks connected displays and launch settings
+without opening the game. Smooth play requests a full pipeline replay.
+Quick start can reduce load time but can defer work to a new scene.
 Raw reflections stay off in Game Mode. Changed settings are backed up
 under KMode\Saves. Launching directly in VODKA uses its last saved choices.
 Setup adds a second desktop shortcut for VODKA. For portable use, run

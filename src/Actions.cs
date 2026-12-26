@@ -114,7 +114,7 @@ namespace Coast {
   int Target(){return opt.AllSync?-1:opt.Launcher;}
   string Summary(List<Sync.Change> changes){
    var p=opt.Current;
-   string lead=small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+p.Cap+" real FPS limit"+(opt.Launcher==0&&p.Neural?" + DLSS 5":p.Factor(opt.Launcher)>0?" + "+p.FrameText(opt.Launcher)+" generation":"");
+   string lead=small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+p.Cap+" real FPS limit"+(opt.Launcher==0&&p.Neural?(p.NeuralPair?" + DLSS 5 & 2× FG":" + DLSS 5"):p.Factor(opt.Launcher)>0?" + "+p.FrameText(opt.Launcher)+" generation":"");
    string files=changes.Count==0?"Everything is up to date.":"Files to update\n"+String.Join("\n",changes.Select(c=>"  •   "+Sync.Desc[c.Id]));
    return lead+"\n\n"+files+"\n\n"+(opt.Focus?("K Mode   /   "+(opt.Offline?"Disconnect Wi-Fi":"Stay online")+"\n"+(opt.Selected.Any(e=>e.Value)?"Close normally after "+opt.Delay+" seconds\n"+String.Join(", ",appKeys.Where(k=>opt.Selected[k])):"Keep apps open")):"Normal   /   Stay online and keep apps open")+"\n\nProject Americas uses its runner’s own picture settings.";
   }
@@ -167,6 +167,11 @@ namespace Coast {
      File.WriteAllLines(assets+@"QA\Shaders.txt",new[]{result.Headline,result.Detail,result.Cache,result.LastRun,result.BlockReason});
      if(prepare&&result.Success)Sync.Put(assets+"shader-prepared.txt",Sync.Bytes(DateTime.UtcNow.ToString("o"),false));
      return prepare&&!result.Success?4:0;
+    }
+    if(args.Length==1&&args[0]=="--desk-audit"){
+     string report=DeskPlan.Load(DeskPlan.Settings).Review(Output.Scan());
+     File.WriteAllText(assets+@"QA\DisplayCheck.txt",report);
+     return 0;
     }
     if(args.Length==1&&args[0]=="--apply-desk-graphics"){
      var profile=DeskPlan.Load(DeskPlan.Settings);
