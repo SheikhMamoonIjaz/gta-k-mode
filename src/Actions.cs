@@ -168,6 +168,7 @@ namespace Coast {
      if(prepare&&result.Success)Sync.Put(assets+"shader-prepared.txt",Sync.Bytes(DateTime.UtcNow.ToString("o"),false));
      return prepare&&!result.Success?4:0;
     }
+    if(args.Length==1&&args[0]=="--offline-test")return GameDesk.OfflineDrive();
     if(args.Length==1&&args[0]=="--desk-audit"){
      string report=DeskPlan.Load(DeskPlan.Settings).Review(Output.Scan());
      File.WriteAllText(assets+@"QA\DisplayCheck.txt",report);

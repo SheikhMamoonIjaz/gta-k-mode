@@ -417,7 +417,20 @@ namespace KModeMonitor {
    if(completed)Program.Save(Path.Combine(outdir,"Benchmarks"),bench.started.ToLocalTime().ToString("yyyyMMdd-HHmmss")+".json",summary);
    bench=null;firstMark=DateTime.MinValue;
   }
-  public Snapshot Poll(Snapshot live,DateTime now){
+  // VODKA can omit frame intervals at its default log level. The title contains
+  // rounded base FPS only. Never feed these readings into benchmarks or auto-tuning.
+  static readonly Regex TitleStats=new Regex(@"\bVODKA\s+(\d{1,3}(?:\.\d+)?) fps\s+(\d{1,4}(?:\.\d+)?) ms/frame\s+(\d{1,8}) draws/frame\b",RegexOptions.CultureInvariant);
+  double windowSum;
+  int windowCount;
+  static double WindowRate(string title){
+   if(String.IsNullOrEmpty(title)||title.Length>512)return -1;
+   Match m=TitleStats.Match(title);
+   if(!m.Success||int.Parse(m.Groups[3].Value,CultureInfo.InvariantCulture)<2000)return -1;
+   double rate=double.Parse(m.Groups[1].Value,CultureInfo.InvariantCulture);
+   double ms=double.Parse(m.Groups[2].Value,CultureInfo.InvariantCulture);
+   return rate>=1&&rate<=500&&ms>0&&Math.Abs(rate-1000/ms)<=Math.Max(1.1,rate*.04)?rate:-1;
+  }
+  public Snapshot Poll(Snapshot live,DateTime now,string windowTitle=null){
    reader.Poll(now,Add);StartBenchmark(now);
    if(firstMark!=DateTime.MinValue&&bench==null){
     bool known=reader.runner=="vodka"||reader.runner=="larp";
@@ -428,6 +441,13 @@ namespace KModeMonitor {
    live.history=history.ToArray();live.samples=all.state.samples;live.near=all.state.near;live.hitches=all.state.hitches;live.slow=all.state.slow;
    live.compileThrottled=all.state.compileThrottled;live.pipelineHitches=all.state.pipelineHitches;live.worstPipelineWaitMs=all.state.worstPipelineWaitMs;
    reader.Decorate(live,now,true);ScreenFallback(live);
+   if(direct&&reader.runner=="vodka"&&live.fps<0){
+    double rate=WindowRate(windowTitle);
+    if(rate>0){
+     live.fps=rate;windowSum+=rate;windowCount++;
+     live.source+=(live.source.Length==0?"":" / ")+"window FPS";
+    }
+   }
    all.Hardware(live);
    if(bench!=null){
     bench.Hardware(live);live.bench=Math.Max(0,60-(int)(now-bench.started).TotalSeconds);
@@ -442,6 +462,11 @@ namespace KModeMonitor {
    bool crash=reader.fatal||(exit.HasValue&&exit.Value!=0&&!reader.closed);
    var s=all.Report(now,reader,true,crash);ScreenFallback(s);
    if(direct)s.tune=false;
+   if(s.samples==0&&windowCount>0){
+    s.fps=Math.Round(windowSum/windowCount,1);
+    s.source+=(s.source.Length==0?"":" / ")+"window FPS";
+    s.Evaluate();
+   }
    if(crash&&s.error==""){
     s.error="Abnormal process exit";
     s.fix="Review the log and try a known good profile. A forced close can also cause this result.";
@@ -460,6 +485,8 @@ namespace KModeMonitor {
     summary.AppendLine("Intervals ranged from "+intervals.Min(i=>i.Fps).ToString("0.0")+" to "+intervals.Max(i=>i.Fps).ToString("0.0")+" real FPS. "+s.near+" of "+s.samples+" averaged at least 29.5 FPS.");
     summary.AppendLine("Below 25 real FPS in "+s.slow+" samples. At least one 100 ms frame in "+s.hitches+" of "+s.samples+" samples.");
     Program.Write(folder,name+".csv","utc,real_fps,p95_ms,worst_ms\r\n"+String.Join("\r\n",intervals.Select(i=>String.Format(CultureInfo.InvariantCulture,"{0:o},{1:F2},{2:F2},{3:F2}",i.stamp,i.Fps,i.p95,i.worst))));
+   }else if(windowCount>0){
+    summary.AppendLine(s.fps.ToString("0.0")+" average base FPS estimated from "+windowCount+" game window readings. Generated frames are excluded.");
    }else summary.AppendLine("This runner did not report frame intervals.");
    if(s.compileThrottled)summary.AppendLine("VODKA slowed shader preparation when Windows was low on memory.");
    if(s.pipelineHitches>0)summary.AppendLine("Long frames with pipeline waits of at least 10 ms    "+s.pipelineHitches+
@@ -556,7 +583,11 @@ namespace KModeMonitor {
     using(var sensors=new Sensors(target.Id)){
      while(!target.HasExited){
       tick();
-      try{Save(Output,"live.json",session.Poll(sensors.Read(),DateTime.UtcNow));}catch(IOException){}
+      string title=null;
+      if(direct&&runner=="vodka"){
+       try{target.Refresh();title=target.MainWindowTitle;}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+      }
+      try{Save(Output,"live.json",session.Poll(sensors.Read(),DateTime.UtcNow,title));}catch(IOException){}
       if(target.WaitForExit(1900))break;
      }
      uint code;int? exit=null;
@@ -619,12 +650,19 @@ namespace KModeMonitor {
    for(int i=1;i<=26;i++)rows.Append(Frame(at.AddSeconds(i*5),110,75).Replace("[stderr] ",""));
    File.WriteAllText(log,rows.ToString());
    var session=OpenSession(folder,"vodka",pid,at,true);
-   var live=session.Poll(new Snapshot(),at.AddSeconds(131));
+   const string window="Americas | VODKA 20 fps 50.0 ms/frame 4710 draws/frame";
+   var live=session.Poll(new Snapshot(),at.AddSeconds(131),window);
    var end=session.Stop(at.AddSeconds(133),0);
    Assert(live.screen=="2560x1440"&&live.fps==22&&end.samples==25&&end.error==""&&end.screen==live.screen,"raw desktop frames and size");
    Assert(live.compileThrottled&&end.pipelineHitches==1&&live.worstPipelineWaitMs==21.7&&end.hitches==0,"pipeline diagnostics");
    Assert(!end.tune&&File.ReadAllText(good)=="untouched","no classic tuning or backup during desktop sessions");
    Assert(OpenSession(folder,"vodka",pid,at,false).Stop(at.AddSeconds(134),0).samples==25,"desktop handoff before signal");
+   var silent=new Session(Path.Combine(folder,"WindowSample"),"vodka",null,at,true);
+   Assert(silent.Poll(new Snapshot(),at.AddSeconds(1),window.Replace("4710","904")).fps<0,"skip menus");
+   Assert(silent.Poll(new Snapshot(),at.AddSeconds(2),window.Replace("50.0","10")).fps<0,"skip mismatched readings");
+   Assert(silent.Poll(new Snapshot(),at.AddSeconds(3),window).fps==20,"window base FPS");
+   var estimate=silent.Stop(at.AddSeconds(4),0);
+   Assert(estimate.fps==20&&estimate.samples==0&&!estimate.tune&&estimate.p95<0,"window readings excluded from interval stats");
    File.WriteAllText(good,profile);
   }
   static void Verify(){

@@ -9,9 +9,9 @@ using KModeMonitor;
 namespace Coast {
  internal sealed class DeskPicture {
   public int Draw=60,Crowd=40,Traffic=40;
-  public bool Ultra=false,Full=true,Neural=false;
+  public bool Ultra=false,Balanced=false,Full=true,Neural=false;
   public int Frames=2,Budget=0;
-  public bool Soft=false,Paired=false,QuickStart=false;
+  public bool Soft=false,Paired=false,QuickStart=false,FastInput=false;
   public NeuralLook Look=new NeuralLook();
   [ScriptIgnore] public int Effective{get{return Neural?(Paired?2:0):Frames;}}
   public void SetNeural(bool on,bool native){
@@ -33,7 +33,7 @@ namespace Coast {
    Check();
    if(!System.Text.RegularExpressions.Regex.IsMatch(current,@"(?im)^\[picture\]\s*$"))throw new IOException("Open VODKA and save picture settings first.");
    var edits=new Dictionary<string,string>{
-    {"upscaler","dlss"},{"upscaler_mode",Ultra?"ultra quality":"quality"},{"upscaler_sharpening","0.2"},
+    {"upscaler","dlss"},{"upscaler_mode",Balanced?"balanced":Ultra?"ultra quality":"quality"},{"upscaler_sharpening","0.2"},
     {"frame_generator","dlss"},{"reflex","on"},{"frame_rate",limit.ToString()},
     {"ray_reconstruction","on"},{"raw_reflections","off"},
     {"texture_detail",Full&&Budget!=2?"full":"1 level down"},{"draw_scale",Draw+"%"},{"crowd_density",Crowd+"%"},
@@ -80,6 +80,14 @@ namespace Coast {
     string mode="VODKA settings";
     if(KeepDlss){
      mode=p.Neural?(p.Paired?"Neural + 2×":"Neural only"):p.Frames>0?p.Frames+"× FG":"FG off";
+     if(!p.Neural&&p.Effective==0){
+      var directIni=planned==null?File.ReadAllText(Sync.Files[1]):System.Text.Encoding.UTF8.GetString(planned.After);
+      if(env.ContainsKey("LARP_MFG_UNLOCKER")||env.ContainsKey("LARP_DLSS_INT8_FG")||
+       !System.Text.RegularExpressions.Regex.IsMatch(directIni,@"(?im)^[ \t]*frame_generation[ \t]*=[ \t]*off\b")||
+       System.Text.RegularExpressions.Regex.IsMatch(directIni,@"(?im)^[ \t]*neural_rendering[ \t]*=[ \t]*on\b")||
+       !System.Text.RegularExpressions.Regex.IsMatch(directIni,@"(?im)^[ \t]*reflex[ \t]*=[ \t]*on\b"))
+       throw new InvalidDataException(size+" could not verify the controls profile.");
+     }
      if(p.Neural){
       var ini=planned==null?File.ReadAllText(Sync.Files[1]):System.Text.Encoding.UTF8.GetString(planned.After);
       foreach(var expected in new[]{"frame_generation="+(p.Paired?"2x":"off"),"neural_rendering=on","neural_rendering_passes=1x",
@@ -93,9 +101,10 @@ namespace Coast {
      }
     }
     if(env["LARP_RESOLUTION"]!=(index==0?"1920x1080":"2560x1440")||env["LARP_FRAME_RATE"]!=Cap(index).ToString()||
-       env["LARP_LAZY_PIPELINES"]!=(p.QuickStart?"1":"0")||env["LARP_GAME_DIR"]!=Integrations.GameDir)
+       env["LARP_LAZY_PIPELINES"]!=(p.QuickStart?"1":"0")||env["LARP_GAME_DIR"]!=Integrations.GameDir||
+       p.FastInput&&env["LARP_FRAME_PACING"]!="0")
      throw new InvalidDataException("Display and runtime settings differ. Rescan game files.");
-    rows.Add(size+"   ·   "+Cap(index)+" FPS   ·   "+mode+"   ·   "+(p.QuickStart?"Quick start":"Smooth play"));
+    rows.Add(size+"   ·   "+Cap(index)+" FPS   ·   "+mode+"   ·   "+(p.FastInput?"Faster controls":p.QuickStart?"Quick start":"Smooth play"));
    }
    return String.Join(Environment.NewLine,rows);
   }
@@ -187,6 +196,9 @@ namespace Coast {
     env["LARP_MFG_UNLOCKER"]=local;
    SetVideo(start,target);
    DeskBudget.Apply(start,pic.Budget,Machine.CanRT?Machine.Video:0);
+   // The direct runtime normally emits warnings only. Request just the
+   // channels that provide frame times, cache counters and DLSS status.
+   if(Capture)env["RUST_LOG"]="warn,larp_gpu::host=info,larp_gpu::pipeline::blobs=info,larp_gpu::dlss::nr=info,larp_gpu::dlssfg=info,larp_gpu::reflex=info,larp_gpu::frame::cadence=info";
    if(pic.Soft)env["LARP_SECONDARY_MIP_BIAS"]="soft";
    return start;
   }
@@ -198,6 +210,9 @@ namespace Coast {
    env["LARP_WINDOW_MEMORY"]="0";
    env["LARP_RESOLUTION"]=target.W+"x"+target.H;
    env["LARP_FRAME_RATE"]=Cap(i).ToString();
+   // Disable only the optional smoothness delay for this game process.
+   // Leave the hardware limiter, Reflex scheduling and global settings intact.
+   if(Picture(i).FastInput)env["LARP_FRAME_PACING"]="0";
    env["LARP_PERF_OVERLAY"]="off";
    env["LARP_PIPELINE_BANNER"]="startup";
    env["LARP_LAZY_PIPELINES"]=Picture(i).QuickStart?"1":"0";
@@ -232,6 +247,15 @@ namespace Coast {
        env["LARP_FRAME_RATE"]==(display==laptop?"60":"40")&&env["LARP_HOST_RAM_FLOOR_MB"]==(display==laptop?"1024":"1536")&&
        env["LARP_LAZY_PIPELINES"]=="0"&&env["LARP_PERF_OVERLAY"]=="off","Profile mismatch");
     }
+    plan.ExternalPicture.FastInput=true;
+    plan.Save(testFile);plan=Load(testFile);
+    foreach(Output display in screens){
+     var inputTest=new ProcessStartInfo{UseShellExecute=false};
+     inputTest.EnvironmentVariables["LARP_FRAME_PACING"]="1";
+     plan.SetVideo(inputTest,display);
+     check(inputTest.EnvironmentVariables["LARP_FRAME_PACING"]==(display==qhd?"0":"1"),"Per-display input response");
+    }
+    plan.ExternalPicture.FastInput=false;
     plan.KeepDlss=true;plan.ExternalPicture.Ultra=true;plan.ExternalPicture.Draw=80;
     plan.Save(testFile);plan=Load(testFile);
     string ini="[picture]\r\nupscaler = fsr\r\nneural_rendering = on\r\nframe_generation = 3x\r\nhdr = off\r\n\r\n[untested]\r\nother = saved\r\n";
@@ -271,8 +295,13 @@ namespace Coast {
      pair.Contains("neural_rendering_style = cinematic")&&pair.Contains("neural_rendering_strength = 80%")&&
      pair.Contains("neural_rendering_auto_mask = on")&&pair.Contains("neural_rendering_local_tone = 0%")&&
      pair.Contains("neural_rendering_skin_detail = auto")&&pair.Contains("neural_rendering_preset = auto")&&
-     pair.Contains("neural_rendering_detail = 40%")&&pair==mix.Render(pair,40)&&
+     pair.Contains("neural_rendering_detail = 50%")&&pair==mix.Render(pair,40)&&
      plan.InternalPicture.Look.Style=="natural","Neural tuning round-trip");
+    mix.Look.Detail="40%";mix.Look.Skin="20%";mix.Look.Tone="80%";mix.Balanced=true;
+    var migrated=mix.Render(ini,30);
+    check(migrated.Contains("neural_rendering_detail = 50%")&&migrated.Contains("neural_rendering_local_tone = 75%")&&
+      migrated.Contains("neural_rendering_skin_detail = 25%")&&migrated.Contains("upscaler_mode = balanced"),"Detail values and balanced DLSS");
+    mix.Balanced=false;
     mix.SetFrames(0,true);check(mix.Effective==0&&mix.Neural,"Neural only");
     mix.SetFrames(2,true);check(mix.Effective==2&&mix.Paired&&mix.Frames==4,"Restore paired mode");
     mix.SetNeural(false,false);check(mix.Effective==4&&!mix.Paired,"Remember regular frames");
@@ -306,11 +335,18 @@ namespace Coast {
      var neuralRequest=plan.Prepare(screens);
      check(!neuralRequest.EnvironmentVariables.ContainsKey("LARP_MFG_UNLOCKER")&&
       !neuralRequest.EnvironmentVariables.ContainsKey("LARP_NR_DIRECT_LEGACY"),"Neural launch compatibility");
+     plan.ExternalPicture.Choose(0);plan.ExternalPicture.FastInput=true;
+     var direct=plan.Prepare(screens);
+     string testResponse=plan.ExternalPicture.Render(ini,plan.MonitorCap);
+     check(!direct.EnvironmentVariables.ContainsKey("LARP_MFG_UNLOCKER")&&
+      direct.EnvironmentVariables["LARP_FRAME_PACING"]=="0"&&testResponse.Contains("reflex = on")&&
+      testResponse.Contains("frame_generation = off")&&testResponse.Contains("neural_rendering = off"),"Responsive mode");
      plan.ExternalPicture.Choose(3);
      plan.ExternalPicture.Budget=2;
      var psi=plan.Prepare(screens);
      check(psi.EnvironmentVariables["LARP_SECONDARY_MIP_BIAS"]=="soft"&&psi.EnvironmentVariables["LARP_RR_PREWARM_SR"]=="0","Memory and texture flags");
      check(psi.FileName==Runtime&&psi.WorkingDirectory==Sync.V&&psi.Arguments.StartsWith("run \""+Title+"\" --execute --console ")&&!psi.UseShellExecute,"VODKA request");
+     check(psi.EnvironmentVariables["RUST_LOG"].Contains("larp_gpu::host=info"),"Direct log detail");
      summary+="\r\nVODKA paths checked. Launch request prepared only.";
     }else summary+="\r\nLocal VODKA preflight unavailable. "+issue;
     File.WriteAllText(Path.Combine(Sync.Root,@"KMode\QA\DeskTests.txt"),summary);

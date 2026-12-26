@@ -84,10 +84,15 @@ class Probe {
   File.SetLastWriteTimeUtc(log,DateTime.UtcNow.AddMinutes(-1));
   var probe=Call("ReadLogs",log,direct);
   Check(Field<string>(probe,"NeuralState")=="Unconfirmed"&&Field<string>(probe,"GenerationState").StartsWith("2"),"model selection is not evaluation");
+  File.AppendAllText(direct,"DLSS frame generation: running status=0x0 presented_each=2 most_generated=1 hudless=true\n");
+  Check(Field<string>(Call("ReadLogs",log,direct),"GenerationState").Contains("presented"),"measured presentation");
   File.AppendAllText(direct,"DLSS neural rendering: the first frame was evaluated\n");
   Check(Field<string>(Call("ReadLogs",log,direct),"NeuralState")=="Evaluated","first evaluated frame");
   File.AppendAllText(direct,"DLSS neural rendering: openNR paused to avoid a known GPU hang\n");
   Check(Field<string>(Call("ReadLogs",log,direct),"NeuralState").Contains("MFG"),"pause overrides success");
+  File.AppendAllText(direct,"DLSS neural rendering: off for the rest of the run: Previous NR session was interrupted\nDLSS frame generation: running status=0x0 presented_each=1\n");
+  Check(Field<string>(Call("ReadLogs",log,direct),"NeuralState").Contains("interruption"),"interrupted neural session");
+  Check(Field<string>(Call("ReadLogs",log,direct),"GenerationState").StartsWith("1"),"newest presentation takes precedence");
   File.WriteAllText(direct,"");
   Check(Field<long>(Call("ReadLogs",log,direct),"Hits")==24342,"skip empty direct log");
   File.WriteAllText(direct,"shader_hits=52 shader_misses=2 shader_store_failures=1 damaged=1 write_failed=2");

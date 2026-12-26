@@ -34,8 +34,13 @@ namespace Coast {
    RegexOptions.CultureInvariant);
   static void InspectLine(Report r,string line){
    // A detected DLL, a successful capability probe and a created feature are not proof of evaluation.
+   if(line.Contains("frame generation by DLSS at the start")){
+    var started=Regex.Match(line,@"\(([234])x\)");
+    if(started.Success)r.GenerationState=started.Groups[1].Value+"× requested";
+   }
    if(line.Contains("DLSS neural rendering:")){
     if(line.Contains("the first frame was evaluated"))r.NeuralState="Evaluated";
+    else if(line.Contains("Previous NR session was interrupted"))r.NeuralState="Paused after interruption";
     else if(line.Contains("openNR paused"))r.NeuralState="Paused by MFG";
     else if(line.Contains("paused for GPU memory"))r.NeuralState="Paused for VRAM";
     else if(line.Contains("resuming with fresh guides"))r.NeuralState="Resuming";
@@ -46,7 +51,12 @@ namespace Coast {
     var m=Regex.Match(line,@"DLSS frame generation: on, .*?\(([234])x\)");
     if(m.Success)r.GenerationState=m.Groups[1].Value+"× enabled";
     else if(line.Contains("DLSS frame generation: off"))r.GenerationState="Off";
-    else if(line.Contains("DLSS frame generation: running status=0x0")&&r.GenerationState=="Unconfirmed")r.GenerationState="Running";
+    else if(line.Contains("DLSS frame generation: running status=0x0")){
+     var actual=Regex.Match(line,@"\bpresented_each=([234])\b");
+     if(actual.Success)r.GenerationState=actual.Groups[1].Value+"× presented";
+     else if(Regex.IsMatch(line,@"\bpresented_each=1\b"))r.GenerationState="1× presented";
+     else if(r.GenerationState=="Unconfirmed")r.GenerationState="Running";
+    }
    }
    if(line.IndexOf("throttling bulk compile",StringComparison.OrdinalIgnoreCase)>=0||
       line.IndexOf("low Windows memory headroom",StringComparison.OrdinalIgnoreCase)>=0)r.LowMemory=true;
@@ -110,7 +120,7 @@ namespace Coast {
        string line=block.Substring(pos,end-pos);pos=end+1;
        if(line.StartsWith("[launcher] Play ",StringComparison.Ordinal)&&!line.StartsWith("[launcher] Play finished",StringComparison.Ordinal))
         r=new Report{LastRun=r.LastRun};
-       else if(line.Contains("DLSS neural rendering:")||line.Contains("DLSS frame generation:")||line.IndexOf("shader_hits=",StringComparison.Ordinal)>=0||line.Contains("WARN")||line.Contains("ERROR")||line.Contains("FATAL")||line.Contains("throttling bulk compile"))
+       else if(line.Contains("frame generation by DLSS at the start")||line.Contains("DLSS neural rendering:")||line.Contains("DLSS frame generation:")||line.IndexOf("shader_hits=",StringComparison.Ordinal)>=0||line.Contains("WARN")||line.Contains("ERROR")||line.Contains("FATAL")||line.Contains("throttling bulk compile"))
         InspectLine(r,line);
       }else pos=end+1;
      }

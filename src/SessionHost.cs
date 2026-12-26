@@ -534,9 +534,46 @@ namespace KModeMonitor {
    }
    return 0;
   }
+  // A diagnostic drive is separate from normal Game Mode. Never read the
+  // saved close list for this session. Check the WLAN state before handoff.
+  int OfflineDrive(Dictionary<string,string> paths){
+   if(File.Exists(Memory)||File.Exists(Journal))return 3;
+   var before=Wifi.Capture();
+   if(before.Any(r=>r.connected&&String.IsNullOrWhiteSpace(r.profile))){
+    Status("The current Wi-Fi profile cannot be restored automatically.");return 4;
+   }
+   pref=new Pref{Focus=true,AutoClose=false,Offline=true};
+   Exclusive(()=>Begin(true));
+   for(int i=0;i<12&&Wifi.Capture().Any(r=>r.connected);i++)Thread.Sleep(200);
+   if(Wifi.Capture().Any(r=>r.connected)||network.StartsWith("Could not",StringComparison.Ordinal))return 4;
+   using(var limit=new Timer(_=>{
+    try{Exclusive(()=>{if(state!=null&&!released){released=true;state=null;Release();}});}catch{Note("Timed restoration needs another attempt.");}
+   },null,180000,Timeout.Infinite)){
+    Mode("offline-test");
+    var started=Stopwatch.StartNew();
+    while(started.Elapsed.TotalSeconds<20&&!released){
+     int pid=0;
+     Exclusive(()=>{
+      if(RestoreRequested()||!File.Exists(Activate))return;
+      var next=File.ReadAllText(Activate);File.Delete(Activate);
+      if(next.StartsWith("desk-",StringComparison.Ordinal))int.TryParse(next.Substring(5),out pid);
+     });
+     if(pid>0){
+      using(var p=Find(paths,DateTime.MinValue,0,pid)){
+       if(p==null||p.HasExited)return 4;
+       Follow(p,true);
+      }
+      return 0;
+     }
+     Thread.Sleep(120);
+    }
+   }
+   return 4;
+  }
   int Run(string command,int id){
    var paths=Read<Dictionary<string,string>>(Root+"paths.json");
    if(!PathsOk(paths)){Status("Choose the game folder first.");return 4;}
+   if(command=="offline-test")return OfflineDrive(paths);
    if(command=="larp"){using(var p=RunLarp(paths,Options(false)))Follow(p,false);return 0;}
    if(command.StartsWith("desk-",StringComparison.Ordinal))return Direct(paths,id);
    bool waiting=command=="activate",americas=command.StartsWith("americas-",StringComparison.Ordinal);
@@ -573,7 +610,7 @@ namespace KModeMonitor {
   int Session(string command){
    bool request=command=="activate",direct=command.StartsWith("desk-",StringComparison.Ordinal);
    int id=0;
-   if(!request&&command!="larp"){
+   if(!request&&command!="larp"&&command!="offline-test"){
     var number=direct?command.Substring(5):command.StartsWith("americas-",StringComparison.Ordinal)?command.Substring(9):command;
     if(!Int32.TryParse(number,NumberStyles.None,CultureInfo.InvariantCulture,out id)||id<0||(direct&&id==0))return 2;
    }
@@ -590,6 +627,7 @@ namespace KModeMonitor {
     }
     bool ready=false;
     Exclusive(()=>{
+     if(command=="offline-test"&&(File.Exists(Memory)||File.Exists(Journal)))return;
      if(File.Exists(Journal)){Release();if(File.Exists(Journal))return;}
      if(File.Exists(Request))File.Delete(Request);
      if(File.Exists(Activate))File.Delete(Activate);

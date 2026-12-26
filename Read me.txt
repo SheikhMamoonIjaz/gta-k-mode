@@ -1,6 +1,25 @@
-GTA K MODE    /    3.6.0    /    Windows x64
+GTA K MODE    /    3.7.2    /    Windows x64
 
 GTA 6 GAME MODE
+Start on Home. Choose Picture and select a display before making changes.
+Responsive turns on Reflex and Faster controls, and turns off frame generation
+and Neural Rendering. Image quality remains adjustable under Graphics.
+Natural pairs one neural pass with native 2x frame generation. Smooth motion
+uses 3x with Neural Rendering off on compatible systems. Everyday uses 2x
+alone. Advanced options contains Graphics, DLSS 5, Video memory, Shaders
+and Game files. Press Escape in a detailed page to go back.
+
+If steering feels late, turn on Faster controls under Picture. This skips
+extra frame smoothing on the selected display at the next direct launch.
+Motion can look less even. Try Balanced under Graphics to lower rendering
+load. Sound & input shows the controller link and button presses.
+
+For a manual diagnostic run only, "GTA K Mode.exe" --offline-test opens
+the game, disconnects Wi-Fi and leaves your other apps open. It requests
+restoration after three minutes, on exit or if startup fails. This can
+interrupt online activity. Normal gameplay uses your Home switches.
+If needed, use Restore Wi-Fi and Apps or reconnect using Windows.
+
 Choose Shaders & VRAM in the classic hub or open GTA 6 Game Mode.
 In Video memory, choose a screen and then Standard, Balanced or Low VRAM.
 Balanced requests about 80% of detected video memory. Low VRAM requests
@@ -31,7 +50,7 @@ Graphics leaves Neural Rendering off because openNR can pause with
 multi-frame generation. The classic hub offers the same pairing under
 Graphics > Fine tune. Both views use the dashboard's look for that screen.
 
-Start with Natural, strength 60%, surface detail 40%, local tone 0%,
+Start with Natural, strength 60%, surface detail 50%, local tone 0%,
 skin detail Auto and auto mask on. Try model B if GPU load is high.
 The runtime decides whether it can apply the model. Last log describes
 an earlier run. Evaluated means VODKA reported processing a frame.
@@ -48,7 +67,7 @@ Setup adds a second desktop shortcut for VODKA. For portable use, run
 "GTA K Mode.exe" --desk from the extracted folder. Opening the dashboard
 alone leaves your apps and network alone.
 
-1. Save your work. In App cleanup, uncheck anything you want to keep.
+1. Save your work. In Apps, uncheck anything you want to keep.
    All 24 supported apps are initially selected. Some will ask you to
    save, stay in the tray or decline to close.
 2. Auto detect prefers a 2560 x 1440 display and falls back to a
@@ -56,17 +75,17 @@ alone leaves your apps and network alone.
    set a different frame rate limit for each one. F11 toggles full screen.
 3. Start GTA 6 uses the VODKA runtime directly. By default the session
    requests normal app closure and disables Wi-Fi during play. Switch
-   either off in Overview. If Windows blocks radio control, the helper
+   either off on Home. If Windows blocks radio control, the helper
    tries a reversible disconnect when it has a saved Wi-Fi profile.
-4. Free RAM requests app closure once and leaves networking unchanged.
-   Turn on now starts your selected actions immediately and waits up to
+4. Close apps requests app closure once and leaves networking unchanged.
+   Start cleanup begins your selected actions immediately and waits up to
    15 minutes for the game. Use this to prepare before loading the game
    or start cleanup while the game is running.
 5. The dashboard closes on a successful launch. Reopen it to check RAM
    and use Restore now (Ctrl+R) without quitting your game. Restore also
    runs on game exit. If interrupted, use Restore Wi-Fi and Apps on the
    desktop. Some app tabs, calls and transfers need manual attention.
-6. After a VODKA session, see App cleanup > Last game RAM report.
+6. After a VODKA session, see Apps > Last game RAM report.
    The 8 GiB goal tracks RAM outside the game. It is an estimate.
    It does not limit the game, reserve memory or guarantee performance.
    Audio & input uses Windows defaults. The optional eight-second

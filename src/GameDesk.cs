@@ -34,10 +34,10 @@ namespace Coast {
   }
   static readonly ControlTemplate DeskTemplate=(ControlTemplate)XamlReader.Parse(
    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
-     <Border x:Name='box' CornerRadius='10' Padding='0' SnapsToDevicePixels='True' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1'>
-      <Grid><Border CornerRadius='9' x:Name='veil'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Grid>
+     <Border x:Name='box' CornerRadius='12' Padding='0' SnapsToDevicePixels='True' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1'>
+      <Grid><Border CornerRadius='11' x:Name='veil'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Grid>
      </Border><ControlTemplate.Triggers>
-       <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='veil' Property='Background' Value='#17FFFFFF'/></Trigger>
+       <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='veil' Property='Background' Value='#1EFFFFFF'/></Trigger>
        <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='box' Property='BorderBrush' Value='#FFCB78'/></Trigger>
        <Trigger Property='IsPressed' Value='True'><Setter TargetName='veil' Property='Background' Value='#33000000'/></Trigger>
        <Trigger Property='IsEnabled' Value='False'><Setter TargetName='box' Property='Opacity' Value='.55'/></Trigger>
@@ -108,6 +108,7 @@ namespace Coast {
     else{poll.Start();if(page==2)levelTimer.Start();Sample();}
    };
    PreviewKeyDown+=delegate(object o,KeyEventArgs e){
+    if(e.Key==Key.Escape&&IsDetail(page)){Navigate(9);e.Handled=true;return;}
     if(e.Key==Key.F11||e.Key==Key.Escape&&full){e.Handled=true;Fullscreen();}
     if(e.Key==Key.R&&Keyboard.Modifiers==ModifierKeys.Control&&restore&&!busy){e.Handled=true;Command("Restore");}
    };
@@ -159,7 +160,8 @@ namespace Coast {
   }
   void Navigate(int n){
    if(page==2&&n!=2){audio.StopMicTest();levelTimer.Stop();}
-   if((n==4||n==5||n==7||n==3)&&page!=4&&page!=5&&page!=7&&page!=3)editScreen=plan.Pick(screens);
+   if(DisplayPage(n)&&!DisplayPage(page))editScreen=plan.Pick(screens);
+   if(n!=page&&!busy)noticeUntil=DateTime.MinValue;
    page=n;
    if(!gallery&&(n==5||n==6))LoadSession();
    if((n==6||n==7)&&!readonlyPreview&&!preparing){ScanShaders();return;}
@@ -200,6 +202,44 @@ namespace Coast {
     }
    }catch(Exception e){baseline=null;Notice(e.Message);}
    finally{busy=false;if(!closed){Draw();Sample();}}
+  }
+  // Manual, bounded offline test. Do not close apps or replace saved cleanup choices.
+  internal static int OfflineDrive(){
+   if(Sync.Armed()||Sync.InGame()||Integrations.Installing||DeskShaders.Busy||Sync.Running(Sync.Targets[0])||
+      Sync.Running(DeskPlan.Title)||Integrations.Read(0).RequiresUpdate||!Sync.Watching())return 3;
+   var plan=DeskPlan.Load(DeskPlan.Settings);
+   var screens=Output.Scan();int profile=plan.Pick(screens);
+   var request=plan.Prepare(screens);
+   plan.ApplyPicture(profile);
+   using(var monitor=Sync.Helper("--session offline-test")){
+    if(monitor==null)return 4;
+    bool sent=false;
+    try{
+     for(int i=0;i<100&&!monitor.HasExited;i++){
+      if(Read("desk-active.txt")=="offline-test"&&File.Exists(Path.Combine(Sync.Root,"restore.json"))){
+       if(Sync.Running(DeskPlan.Runtime)||Sync.Running(DeskPlan.Title)||Sync.Running(Sync.Targets[0])||monitor.HasExited)return 3;
+       if(plan.Pick(Output.Scan())!=profile)return 3;
+       using(var game=DeskLaunch.Start(request,Data(""),plan.Capture)){
+        if(game==null||game.HasExited)return 4;
+        // Only hand off to the same monitor. Never fall back to a normal cleanup session.
+        if(monitor.HasExited)return 4;
+        Sync.Put(Data("activate.request"),Sync.Bytes("desk-"+game.Id,false));
+        for(int j=0;j<60&&!monitor.HasExited&&!game.HasExited;j++){
+         if(Read("desk-active.txt")=="active"){sent=true;return 0;}
+         Thread.Sleep(125);
+        }
+       }
+       return 4;
+      }
+      Thread.Sleep(100);
+     }
+     return 4;
+    }finally{
+     if(!sent&&!monitor.HasExited&&Read("desk-active.txt")=="offline-test"){
+      Sync.Put(Path.Combine(Sync.Root,"restore.request"),Sync.Bytes("end-test",false));
+     }
+    }
+   }
   }
   async void Play(){
    if(busy||readonlyPreview)return;
@@ -242,7 +282,7 @@ namespace Coast {
     board.Measure(new Size(W,H));board.Arrange(new Rect(0,0,W,H));board.UpdateLayout();
     var image=new RenderTargetBitmap(W,H,96,96,PixelFormats.Pbgra32);image.Render(board);
     var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
-    using(var stream=File.Create(Data(@"QA\"+(gallery?"Gallery":"Desk")+new[]{"Play","Apps","Input","Files","Graphics","Memory","Shaders","Neural"}[n]+".png")))encoder.Save(stream);
+    using(var stream=File.Create(Data(@"QA\"+(gallery?"Gallery":"Desk")+new[]{"Play","Apps","Input","Files","Graphics","Memory","Shaders","Neural","Picture","Advanced"}[n]+".png")))encoder.Save(stream);
     foreach(var pair in buttons)if(String.IsNullOrWhiteSpace(AutomationProperties.GetName(pair.Value)))
      throw new Exception("Control needs a label. "+pair.Key);
    }
@@ -262,12 +302,15 @@ namespace Coast {
     click("p1");click("clear");if(plan.Selected.Values.Any(b=>b))throw new Exception("Clear list");
     click("next");click("back");click("select");
     if(!plan.Selected.Values.All(b=>b))throw new Exception("All apps");
-    click("p2");click("p3");click("cap030");click("cap140");
+    click("p2");click("response");if(page!=8)throw new Exception("Input shortcut");
+    click("p9");click("p3");click("cap030");click("cap140");
     click("pipeline11");
     if(!plan.ExternalPicture.QuickStart||plan.InternalPicture.QuickStart)throw new Exception("Monitor pipeline setting");
     click("pipeline10");if(plan.ExternalPicture.QuickStart)throw new Exception("Smooth play");
     if(plan.LaptopCap!=30||plan.MonitorCap!=40)throw new Exception("Separate caps");
-    click("p4");if(Machine.Gen){click("protect");click("edit1");click("world02");click("quality1");
+    click("up");click("p4");if(Machine.Gen){click("protect");click("edit1");click("world02");click("quality2");
+     if(!plan.ExternalPicture.Balanced||plan.InternalPicture.Balanced)throw new Exception("Independent Balanced setting");
+     click("quality1");if(plan.ExternalPicture.Balanced)throw new Exception("Quality mode must replace Balanced");
      click("factor3");if(plan.ExternalPicture.Frames!=3)throw new Exception("3x selection");
      click("factor4");if(plan.ExternalPicture.Frames!=4)throw new Exception("4x selection");
      if(VodkaFrames.HasNeuralModel()){
@@ -277,22 +320,36 @@ namespace Coast {
       click("neuralSettings");click("neuralMode1");
       click("style2");click("strength3");click("detail1");click("skin2");click("mask");click("model2");
       var look=plan.ExternalPicture.Look;
-      if(!plan.ExternalPicture.Neural||look.Style!="cinematic"||look.Strength!="80%"||look.Detail!="20%"||
-         look.Skin!="20%"||look.Mask!="off"||look.Preset!="b")throw new Exception("Neural tuning UI");
+      if(!plan.ExternalPicture.Neural||look.Style!="cinematic"||look.Strength!="80%"||look.Detail!="25%"||
+         look.Skin!="25%"||look.Mask!="off"||look.Preset!="b")throw new Exception("Neural tuning UI");
       click("resetLook");if(plan.ExternalPicture.Look.Style!="natural")throw new Exception("Restore Natural");
       if(VodkaFrames.PairIssue()==""){
        click("neuralMode2");if(!plan.ExternalPicture.Paired||plan.ExternalPicture.Effective!=2)throw new Exception("Paired control");
       }
       click("neuralMode0");if(plan.ExternalPicture.Effective!=3)throw new Exception("Restore FG");
-      click("p4");
+      click("up");click("p4");
      }
      if(plan.InternalPicture.Frames!=2)throw new Exception("Independent frame settings");
      if(plan.ExternalPicture.Draw!=80||!plan.ExternalPicture.Ultra||plan.InternalPicture.Ultra)throw new Exception("Per-screen graphics");}
-    click("p5");click("edit1");click("budget2");click("soft");
+    click("up");click("p5");click("edit1");click("budget2");click("soft");
     if(plan.ExternalPicture.Budget!=2||!plan.ExternalPicture.Soft||plan.InternalPicture.Budget!=0)throw new Exception("Independent memory settings");
     click("pictureLink");if(editScreen!=1||buttons["full"].IsEnabled)throw new Exception("Reduced textures");
-    click("p5");click("budget1");if(!plan.ExternalPicture.Full)throw new Exception("Texture preference lost");
-    click("p6");click("capture");if(plan.Capture)throw new Exception("Log setting");
+    click("up");click("p5");click("budget1");if(!plan.ExternalPicture.Full)throw new Exception("Texture preference lost");
+    click("up");click("p6");click("capture");if(plan.Capture)throw new Exception("Log setting");
+    click("p0");click("pictureHome");click("edit1");
+    click("fastInput");
+    if(!plan.ExternalPicture.FastInput||plan.InternalPicture.FastInput)throw new Exception("Per-screen input response");
+    click("fastInput");if(plan.ExternalPicture.FastInput)throw new Exception("Restore input pacing");
+    if(buttons["look0"].IsEnabled){
+     click("look0");if(!plan.ExternalPicture.Paired)throw new Exception("Natural preset");
+     if(buttons["look1"].IsEnabled){click("look1");if(plan.ExternalPicture.Effective!=3||plan.ExternalPicture.Neural)throw new Exception("Smooth preset");}
+     click("look2");if(plan.ExternalPicture.Effective!=2||plan.ExternalPicture.Neural||plan.InternalPicture.Neural)throw new Exception("Everyday preset");
+    }
+    if(buttons["look3"].IsEnabled){
+     click("look3");var chosen=plan.ExternalPicture;
+     if(chosen.Effective!=0||chosen.Neural||!chosen.FastInput||plan.InternalPicture.FastInput||!plan.KeepDlss)throw new Exception("Responsive preset");
+     click("fastInput");if(chosen.Effective!=0||chosen.FastInput)throw new Exception("Independent pacing");
+    }
     click("p0");if(page!=0)throw new Exception("Return to overview");
    }
   }

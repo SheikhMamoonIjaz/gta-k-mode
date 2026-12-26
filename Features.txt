@@ -1,4 +1,17 @@
-GTA K MODE    /    3.6.0
+GTA K MODE    /    3.7.2
+
+NEW IN 3.7.2
+- Faster controls skips the extra smoothing delay on the selected display.
+- Check the wired or wireless controller status under Sound & input.
+- Try Balanced image quality or select one of the other DLSS modes.
+- Fixed unsupported surface detail values in older presets.
+- Estimate base FPS from the game window when timing logs are unavailable.
+- Pick Responsive, Natural, Smooth motion or Everyday in Picture.
+- Home shows the selected picture, display and what closes before play.
+- Advanced options groups graphics, DLSS 5, memory, shaders and game files.
+- Escape returns from a detailed setting to Advanced options.
+- Check the last DLSS 5 log for frame presentation and model evaluation.
+- A timed offline test keeps apps open and automatically restores Wi-Fi.
 
 NEW IN 3.6.0
 - Pair one neural pass with native 2x Frame Generation on compatible RTX GPUs.

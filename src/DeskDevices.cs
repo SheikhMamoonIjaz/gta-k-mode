@@ -7,6 +7,16 @@ using System.Threading.Tasks;
 namespace Coast {
  // Reuse the same XInput binding and packet layout as the controller page.
  public partial class Hub {
+  [DllImport("xinput1_4.dll")]static extern uint XInputGetCapabilities(int index,uint flags,[Out]byte[] data);
+  internal static string PadLink(PadReading reading){
+   if(!reading.online)return "";
+   var data=new byte[20];
+   try{
+    if(XInputGetCapabilities(reading.slot-1,0,data)==0)
+     return (BitConverter.ToUInt16(data,2)&2)!=0?"Wireless":"Wired";
+   }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+   return "";
+  }
   internal static PadReading DeskPad(){
    var data=new byte[16];
    try{
@@ -24,7 +34,8 @@ namespace Coast {
    public string MicName="No microphone",OutputName="No audio output";
    public int MicVolume=-1,OutputVolume=-1;
    public bool MicMuted,OutputMuted,PadConnected;
-   public string Controller="Not connected",Bluetooth="Unknown",Wifi="Unknown";
+   public string Controller="Not connected",Bluetooth="Unknown",Wifi="Unknown",Link="";
+   public int Slot;
    public string Mic {get{return Describe(MicName,MicVolume,MicMuted);}}
    public string Output {get{return Describe(OutputName,OutputVolume,OutputMuted);}}
    static string Describe(string name,int level,bool muted){
@@ -44,7 +55,7 @@ namespace Coast {
    var pad=Hub.DeskPad();
    if(pad.online){
     string pressed=pad.Pressed();
-    info.PadConnected=true;
+    info.PadConnected=true;info.Slot=pad.slot;info.Link=Hub.PadLink(pad);
     info.Controller="Controller "+pad.slot+" · "+(pressed.Length==0?"Ready":pressed);
    }
    try{info.Bluetooth=FindRadio();}catch(DllNotFoundException){}catch(EntryPointNotFoundException){}

@@ -1,6 +1,6 @@
 # GTA K Mode
 
-**Windows x64** · [Published build v3.5.0](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.5.0/GTA-K-Mode-3.5.0-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
+**Windows x64** · [Download the latest build](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/latest) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
 
 A Windows desktop companion for GTA 6. Choose a launcher and display, run a drive, then check real frame timing and memory pressure. The animated pixel skyline and controller artwork are drawn locally. The launcher window closes during play by default.
 
@@ -10,7 +10,21 @@ Created by [Sheikh Mamoon Ijaz](https://github.com/SheikhMamoonIjaz). See [Credi
 
 ## Start with the VODKA dashboard
 
-Open **GTA 6 Game Mode** on the desktop, or choose **Shaders & VRAM** in the classic hub. The dashboard runs VODKA directly and saves a separate profile for each display. Save open work before starting the game. **Close selected apps** and **Turn Wi-Fi off** start enabled on a fresh setup.
+Open **GTA 6 Game Mode** on the desktop, or choose **Shaders & VRAM** in the classic hub. The dashboard runs VODKA directly and saves a separate profile for each display. Save open work before starting the game. **Close selected apps** and **Play offline** start enabled on a fresh setup.
+
+### Picture and Advanced options in 3.7.2
+
+Use **Home** to select a screen and confirm what happens to apps and Wi-Fi. Open **Picture** for four shortcuts. **Responsive** turns on Faster controls and Reflex, disables frame generation and Neural Rendering, and keeps your image quality choice. **Natural** selects Neural Rendering and native 2×. **Smooth motion** uses 3× separately with the configured frame-generation add-on. **Everyday** uses native 2× without the neural pass. Choices save per display and take effect at launch. Actual support depends on the hardware, driver and runtime.
+
+**Picture → Faster controls** skips VODKA’s extra smoothing delay for the selected display on direct launches. Turning it off restores the normal pacing choice at the next launch. Motion can look less even. The switch works independently of the picture presets. See **Sound & input** to check your controller and test button presses. If steering still feels late, try **Advanced → Graphics → Frame Generation → Off** and compare the same drive. **Balanced** image quality reduces rendering work while retaining the display resolution.
+
+![Picture choices](docs/Picture.png)
+
+Open **Advanced** for fine adjustments. Press Escape on a detail page to go back. **Test profiles** checks launch settings without opening the game.
+
+![Advanced options](docs/Advanced.png)
+
+For a real diagnostic run, `"GTA K Mode.exe" --offline-test` temporarily disconnects Wi-Fi, launches the configured game and keeps other apps open. It requests Wi-Fi restoration at three minutes or when the game exits, whichever comes first. The test affects active calls and transfers. A recovery helper watches for an unexpected exit. This action is separate from ordinary Play.
 
 ### Video memory
 
@@ -44,13 +58,13 @@ The screenshots in this section and the dashboard above use sample session data.
 
 Open **Graphics** in GTA 6 Game Mode or **Graphics → Fine tune** in the classic VODKA hub. Each stores settings per display. Choose Off, 2×, 3× or 4×. The dashboard's **Apply now** writes the edited graphics profile to VODKA while the game is closed. **Start GTA 6** uses the active screen profile when automatic graphics are enabled.
 
-### Neural Rendering in 3.6.0
+### Neural Rendering
 
 Choose **DLSS 5 → Neural + 2×** for one neural pass with native 2× generation. **Neural only** keeps generated frames off. **DLSS 5 off** restores your saved multiplier. Selecting 3× or 4× exits Neural Rendering because VODKA can pause openNR with multi-frame generation to avoid a GPU hang. No forced compatibility override is used.
 
 The pairing check looks for VODKA 0.9.0 or newer, an RTX Ada or Blackwell adapter, driver 610.88 or newer and the local runtime files. VODKA decides whether the model and driver can process a frame. **Last log** reports evaluation, pauses and frame generation as recorded in a previous run. A detected model alone cannot confirm evaluation.
 
-Both VODKA views read the per-display look from the dashboard. **Restore Natural** sets strength to 60%, detail to 40%, local tone to 0%, skin detail and model to Auto, and automatic masking on.
+Both VODKA views read the per-display look from the dashboard. **Restore Natural** sets strength to 60%, detail to 50%, local tone to 0%, skin detail and model to Auto, and automatic masking on.
 
 ![Neural Rendering options with sample session data](docs/Neural.png)
 
@@ -61,11 +75,11 @@ In the classic hub, **Launchers → VODKA → Extra picture** now saves **Render
 Run setup from this build, then open **GTA 6 Game Mode** on the desktop. The classic **GTA K Mode** shortcut still manages all three launchers and updates. For the portable dashboard, run `"GTA K Mode.exe" --desk` from a writable distribution folder.
 
 - **Start GTA 6** opens the configured game directly through VODKA. Auto detect prefers an active 2560 × 1440 output, then a 1920 × 1080 output. The two profiles have separate 30, 40 and 60 FPS limits. Output resolution is separate from the game's internal rendering scale. Use **Shaders** for preparation before a drive.
-- **App cleanup** shows eligible private memory and background apps with no supported close window. Save work first. The initial selection covers all 24 supported applications. Change it before playing to keep any of them open. **Free RAM** asks once and leaves Wi-Fi alone. **Turn on now** can prepare before launch, wait up to 15 minutes, or attach during gameplay.
+- **Apps** shows eligible private memory and background apps with no supported close window. Save work first. The initial selection covers all 24 supported applications. Change it before playing to keep any of them open. **Close apps** asks once and leaves Wi-Fi alone. **Start cleanup** can prepare before launch, wait up to 15 minutes, or attach during gameplay.
 - At launch, the dashboard checks configured paths, starts the local runtime, then hands its process ID to the session monitor. It closes the dashboard after handoff. The monitor checks roughly every five seconds for returning windows. Close requests use exact installation paths in the current Windows session and respect save prompts. The helper never purges standby memory, forces app termination, stops services, or modifies device drivers. Some apps keep background processes running.
 - The independent Wi-Fi option uses Windows WLAN controls, with a disconnect fallback for a known saved connection. Bluetooth, USB, audio and Ethernet remain available. The helper saves recovery state first. **Restore now** ends cleanup while leaving the game open. The desktop **Restore Wi-Fi and Apps** shortcut also retries incomplete recovery. Reopening an application does not recover every document or app session.
 - The optional mic meter checks the Windows default input locally for eight seconds. It saves no audio and never changes device settings.
-- **Last game RAM report** under **App cleanup** opens a local text report after a VODKA session. Background RAM is physical RAM in use less verified game and VODKA private resident bytes. It includes shared memory and Windows allocations. The 8 GiB goal is measured, with no enforced limit. The laptop and monitor request that VODKA skip optional GPU copies below 1024 and 1536 MiB of available host memory respectively. These thresholds do not reserve RAM.
+- **Last game RAM report** under **Apps** opens a local text report after a VODKA session. Background RAM is physical RAM in use less verified game and VODKA private resident bytes. It includes shared memory and Windows allocations. The 8 GiB goal is measured, with no enforced limit. The laptop and monitor request that VODKA skip optional GPU copies below 1024 and 1536 MiB of available host memory respectively. These thresholds do not reserve RAM.
 - The dashboard stores its preferences separately in `KMode/desk.json`. Automatic graphics writes supported picture settings to VODKA with backups. The video memory budget and shimmer control apply to the launched process. **Shaders → Save a local performance log** is on by default. Each logged launch replaces `KMode/DeskRuntime.log`. It may contain local paths. Switch it off to skip capture on future runs. The monitor checks the session identity before reading timing data. No background service or startup job is installed.
 
 ## Update first, then play

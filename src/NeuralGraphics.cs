@@ -50,11 +50,21 @@ namespace Coast {
  }
 
  public sealed class NeuralLook {
-  public string Style="natural",Strength="60%",Detail="40%",Tone="0%",Skin="auto",Mask="on",Preset="auto";
+  public string Style="natural",Strength="60%",Detail="50%",Tone="0%",Skin="auto",Mask="on",Preset="auto";
   internal static readonly string[] Styles={"natural","standard","cinematic"},Strengths={"20%","40%","60%","80%","100%"},
-   Amounts={"0%","20%","40%","60%","80%","100%"},Skins={"auto","0%","20%","40%","60%","80%","100%"},
+   Amounts={"0%","25%","50%","75%","100%"},Skins={"auto","0%","25%","50%","75%","100%"},
    Presets={"auto","a","b"};
+  // Older dashboards used the strength increments for all three detail sliders.
+  static string MigrateStep(string value){
+   switch(value){
+    case "20%":return "25%";
+    case "40%":case "60%":return "50%";
+    case "80%":return "75%";
+    default:return value;
+   }
+  }
   internal void Check(){
+   Detail=MigrateStep(Detail);Skin=MigrateStep(Skin);Tone=MigrateStep(Tone);
    if(!Styles.Contains(Style)||!Strengths.Contains(Strength)||!Amounts.Contains(Detail)||!Amounts.Contains(Tone)
     ||!Skins.Contains(Skin)||!Presets.Contains(Preset)||(Mask!="on"&&Mask!="off"))
      throw new InvalidDataException("Check your DLSS 5 profile settings.");
