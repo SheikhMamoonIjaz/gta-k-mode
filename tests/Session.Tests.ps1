@@ -52,14 +52,23 @@ if($LASTEXITCODE -ne 4 -or (Test-Path "$dir\restore.json")){throw 'Missing title
 function Wait-DeskState([string]$Expected){
  $deadline=[DateTime]::UtcNow.AddSeconds(16)
  do{
-  if([IO.File]::Exists("$dir\KMode\desk-active.txt") -and ([IO.File]::ReadAllText("$dir\KMode\desk-active.txt") -eq $Expected)){return}
+  # The monitor can replace the state file while the test is reading it.
+  # Retry transient missing-file and sharing errors until the same deadline.
+  try{
+   if([IO.File]::ReadAllText("$dir\KMode\desk-active.txt") -eq $Expected){return}
+  }catch [IO.IOException]{}
   Start-Sleep -Milliseconds 100
  }while([DateTime]::UtcNow -lt $deadline)
  throw "Missing state $Expected in $dir"
 }
 function Start-TestHold {
  $waiter=Start-Process -FilePath $helper -ArgumentList '--memory Activate' -WindowStyle Hidden -PassThru
- Wait-DeskState 'waiting'
+ try{Wait-DeskState 'waiting'}
+ catch{
+  # End only this fixture's empty hold if a test times out.
+  & $helper --memory Restore | Out-Null
+  throw
+ }
  $saved=Get-Content "$dir\restore.json" -Raw | ConvertFrom-Json
  if($saved.gameId -ne 0 -or $saved.apps.Count -or $saved.radios.Count -or $saved.wifi){throw 'Test hold was not inert'}
  return $waiter
