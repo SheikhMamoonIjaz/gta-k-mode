@@ -114,7 +114,7 @@ namespace Coast {
   int Target(){return opt.AllSync?-1:opt.Launcher;}
   string Summary(List<Sync.Change> changes){
    var p=opt.Current;
-   string lead=small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+p.Cap+" real FPS limit"+(p.Generation?" + 2× generation":"");
+   string lead=small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+p.Cap+" real FPS limit"+(opt.Launcher==0&&p.Neural?" + DLSS 5":p.Factor(opt.Launcher)>0?" + "+p.FrameText(opt.Launcher)+" generation":"");
    string files=changes.Count==0?"Everything is up to date.":"Files to update\n"+String.Join("\n",changes.Select(c=>"  •   "+Sync.Desc[c.Id]));
    return lead+"\n\n"+files+"\n\n"+(opt.Focus?("K Mode   /   "+(opt.Offline?"Disconnect Wi-Fi":"Stay online")+"\n"+(opt.Selected.Any(e=>e.Value)?"Close normally after "+opt.Delay+" seconds\n"+String.Join(", ",appKeys.Where(k=>opt.Selected[k])):"Keep apps open")):"Normal   /   Stay online and keep apps open")+"\n\nProject Americas uses its runner’s own picture settings.";
   }
@@ -157,9 +157,22 @@ namespace Coast {
    page=0;opt.Screen=1;opt.Automatic=false;opt.Night=true;opt.Focus=false;Capture("Night");Capture("Intro");page=1;pictureTab=1;Capture("Tune");page=10;for(liveTab=1;liveTab<4;liveTab++)Capture(new[]{"Live","Benchmark","Memory","Recovery"}[liveTab]);
   }
   [STAThread] public static int Main(string[] args){
-   bool qa=args.Length>0;
+   bool qa=args.Length>0&&args[0]!="--desk"&&args[0]!="--desk-memory";
    try{
     SetProcessDPIAware();Directory.CreateDirectory(assets);Integrations.Init();if(qa)Directory.CreateDirectory(assets+"QA");
+    if(args.Length==1&&(args[0]=="--desk"||args[0]=="--desk-memory"||args[0]=="--desk-preview"||args[0]=="--desk-gallery"||args[0]=="--desk-test"))return GameDesk.Run(args[0]);
+    if(args.Length==1&&(args[0]=="--prepare-shaders"||args[0]=="--inspect-shaders")){
+     bool prepare=args[0]=="--prepare-shaders";
+     var result=(prepare?DeskShaders.PrepareAsync():DeskShaders.ReadAsync()).GetAwaiter().GetResult();
+     File.WriteAllLines(assets+@"QA\Shaders.txt",new[]{result.Headline,result.Detail,result.Cache,result.LastRun,result.BlockReason});
+     if(prepare&&result.Success)Sync.Put(assets+"shader-prepared.txt",Sync.Bytes(DateTime.UtcNow.ToString("o"),false));
+     return prepare&&!result.Success?4:0;
+    }
+    if(args.Length==1&&args[0]=="--apply-desk-graphics"){
+     var profile=DeskPlan.Load(DeskPlan.Settings);
+     if(!profile.KeepDlss||Sync.Armed()||Sync.InGame()||Integrations.Installing)return 3;
+     profile.ApplyPicture(profile.Pick(Output.Scan()));return 0;
+    }
     if(args.Length==1&&args[0]=="--verify"){Output.Verify();VerifyPad();Machine.Test();Official.Verify();Sync.Test();return 0;}
     if(args.Length==1&&args[0]=="--apply-updates")return Integrations.ApplyUpdates();
     if(args.Length==1&&args[0]=="--stage"){Integrations.StageVerified();return 0;}

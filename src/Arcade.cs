@@ -366,8 +366,8 @@ namespace Coast {
    Box(a,b,278,33,"#100D25",0,null,artHost);
    Box(a,b,4,33,tone,0,null,artHost);
    string profile=opt.Launcher==1?"IN RUNNER":opt.Screen==1?"1440P":"1080P";
-   string generation=opt.Current.Generation?"FG 2X":"FG OFF";
-   Pixel(opt.Launcher==1?"SIZE IN RUNNER":"NATIVE "+profile+"  "+generation,a+15,b+10,2,"#FFF8FD",artHost);
+   string generation=opt.Launcher==0&&opt.Current.Neural?"DLSS 5":opt.Current.Factor(opt.Launcher)>0?"FG "+opt.Current.Factor(opt.Launcher)+"X":"FG OFF";
+   Pixel(opt.Launcher==1?"SIZE IN RUNNER":(opt.Launcher==0&&opt.Current.Quality?"QUALITY ":"NATIVE ")+profile+"  "+generation,a+15,b+10,2,"#FFF8FD",artHost);
   }
   void DismissCover(){
    if(startCover==null)return;

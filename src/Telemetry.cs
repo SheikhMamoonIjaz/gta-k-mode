@@ -15,10 +15,11 @@ using System.Web.Script.Serialization;
 
 namespace KModeMonitor {
  internal sealed class Snapshot {
-  public bool active,crash,tune,complete,thermal;
+  public bool active,crash,tune,complete,thermal,compileThrottled;
   public double[] history;
   public string utc="",runner="",issue="",tip="",error="",fix="",screen="",source="";
-  public int seconds,samples,near,slow,hitches,bench=-1;
+  public int seconds,samples,near,slow,hitches,pipelineHitches,bench=-1;
+  public double worstPipelineWaitMs=-1;
   public double cpu=-1,gpu=-1,temp=-1,vram=-1,vramTotal=-1,ramFree=-1,ramTotal=-1,fps=-1,p95=-1,maxMs=-1,prep=-1;
   public Snapshot Clone(){return (Snapshot)MemberwiseClone();}
   public void Evaluate(){
@@ -40,6 +41,8 @@ namespace KModeMonitor {
     issue="Frame preparation is slow";tip="Try less draw distance or fewer cars and pedestrians on the next run.";
    }else if(fps>0&&fps<25){
     issue="Low base FPS";tip="Try lighter city settings. Measure the same drive before keeping the change.";
+   }else if(pipelineHitches>0){
+    issue="Pipeline waits during play";tip="Prepare shaders before the next drive. Keep the existing cache.";
    }else if(maxMs>=100){
     issue="Long frame observed";tip="Compare another pass after loading finishes to check for repeated stutters.";
    }else if(!String.IsNullOrEmpty(error)){
@@ -193,6 +196,12 @@ namespace KModeMonitor {
    if(i.prep>=0){prepTotal+=i.prep;prepCount++;}
    state.maxMs=Math.Max(state.maxMs,i.worst);
   }
+  public void PipelineEvent(DateTime time,double wait){
+   if(time<started)return;
+   if(wait<0){state.compileThrottled=true;return;}
+   state.pipelineHitches++;
+   state.worstPipelineWaitMs=Math.Max(state.worstPipelineWaitMs,wait);
+  }
   public Snapshot Report(DateTime end,LogReader reader,bool finished,bool crash){
    var s=state.Clone();
    s.utc=end.ToString("o");s.seconds=Math.Max(0,(int)(end-started).TotalSeconds);
@@ -219,6 +228,10 @@ namespace KModeMonitor {
   static readonly Regex Prep=new Regex(@"\(([\d.]+) ms preparing");
   static readonly Regex Mode=new Regex(@"output size this run: (\d{3,5}x\d{3,5})");
   static readonly Regex Card=new Regex(@"card_mb=(\d+) budget_mb=(\d+)");
+  static readonly Regex HitchDuration=new Regex(@"\bdt_ms=([\d.]+)\b");
+  static readonly Regex HitchDraws=new Regex(@"\bdraws=(\d+)\b");
+  static readonly Regex PipelineWait=new Regex(@"\bpso_wait_ms=([\d.]+)\b");
+  public Action<DateTime,double> PipelineEvent;
   public readonly string runner;
   readonly DateTime start;
   readonly string path;
@@ -231,8 +244,9 @@ namespace KModeMonitor {
   long position;
   string tail="";
   bool first=true;
+  readonly bool direct;
   readonly byte[] block=new byte[32768];
-  public LogReader(string runnerName,string file,DateTime begin){runner=runnerName;path=file;start=begin;}
+  public LogReader(string runnerName,string file,DateTime begin,bool fromDesk=false){runner=runnerName;path=file;start=begin;direct=fromDesk;}
   static double Number(string value){
    double v;return double.TryParse(value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out v)&&v<=3600000?v:-1;
   }
@@ -269,7 +283,9 @@ namespace KModeMonitor {
     var mode=Mode.Match(line);if(mode.Success)pendingMode=mode.Groups[1].Value;
    }
    bool timing=line.Contains("times between presents over "),draw=line.Contains(" draws/frame"),memory=line.Contains("card_mb=");
-   if(!timing&&!draw&&!memory&&!line.Contains("window closed")&&line.IndexOf("error",StringComparison.OrdinalIgnoreCase)<0&&
+   bool hitch=line.Contains("hitch: frame interval exceeded threshold");
+   bool throttled=line.Contains("host pipeline workers: low Windows memory headroom, throttling bulk compile");
+   if(!timing&&!draw&&!memory&&!hitch&&!throttled&&!line.Contains("window closed")&&line.IndexOf("error",StringComparison.OrdinalIgnoreCase)<0&&
       line.IndexOf("failed",StringComparison.OrdinalIgnoreCase)<0&&line.IndexOf("exception",StringComparison.OrdinalIgnoreCase)<0&&
       line.IndexOf("denied",StringComparison.OrdinalIgnoreCase)<0&&line.IndexOf("panicked",StringComparison.OrdinalIgnoreCase)<0&&
       line.IndexOf("out of",StringComparison.OrdinalIgnoreCase)<0&&line.IndexOf("disk full",StringComparison.OrdinalIgnoreCase)<0&&
@@ -278,6 +294,16 @@ namespace KModeMonitor {
    if(!clock.Success||!DateTime.TryParse(clock.Groups[1].Value,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out utc))return;
    if(utc<start||utc>now.AddSeconds(2))return;
    if(pendingMode!="")resolution=pendingMode;
+   // These counters overlap with other waits. Only report the association,
+   // never sum them or use warning lines to infer FPS or compilation failure.
+   if(PipelineEvent!=null&&(hitch||throttled)){
+    if(throttled)PipelineEvent(utc,-1);
+    else{
+     double wait=Number(PipelineWait.Match(line).Groups[1].Value);
+     if(wait>=10&&Number(HitchDuration.Match(line).Groups[1].Value)>=65&&Number(HitchDraws.Match(line).Groups[1].Value)>=2000)
+      PipelineEvent(utc,wait);
+    }
+   }
    if(memory){
     var card=Card.Match(line);int used,budget;
     if(card.Success&&int.TryParse(card.Groups[1].Value,out used)&&int.TryParse(card.Groups[2].Value,out budget)){
@@ -304,6 +330,10 @@ namespace KModeMonitor {
   public void Poll(DateTime now,Action<Interval> sample){
    if(String.IsNullOrEmpty(path))return;
    try{
+    if(direct&&first){
+     var info=new FileInfo(path);
+     if(!info.Exists||info.Length==0||info.LastWriteTimeUtc<start.AddSeconds(-2)||(info.Attributes&FileAttributes.ReparsePoint)!=0)return;
+    }
     using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
      if(first||file.Length<position){
       position=Math.Max(0,file.Length-524288L);tail="";first=false;
@@ -343,9 +373,14 @@ namespace KModeMonitor {
   Aggregate bench;
   DateTime firstMark=DateTime.MinValue;
   readonly string settings,storedSize;
-  public Session(string root,string runner,string log,DateTime at){
+  readonly bool direct;
+  public Session(string root,string runner,string log,DateTime at,bool fromDesk=false,string deskSize=""){
    home=root;outdir=Path.Combine(home,"KMode");started=at;
-   reader=new LogReader(runner,log,started);all=new Aggregate(started);
+   direct=fromDesk;
+   reader=new LogReader(runner,log,started,fromDesk);all=new Aggregate(started);
+   reader.PipelineEvent=OnPipeline;
+   // The classic profile and its auto-tune history do not describe a desk launch.
+   if(fromDesk){storedSize=deskSize;return;}
    try{
     string raw=File.ReadAllText(Path.Combine(home,"profiles.json"));
     var o=Program.Json.Deserialize<Dictionary<string,object>>(raw);
@@ -355,6 +390,10 @@ namespace KModeMonitor {
    }catch{}
   }
   readonly List<Interval> intervals=new List<Interval>();
+  void OnPipeline(DateTime stamp,double wait){
+   all.PipelineEvent(stamp,wait);
+   if(bench!=null&&stamp<=bench.started.AddSeconds(60))bench.PipelineEvent(stamp,wait);
+  }
   void Add(Interval i){
    intervals.Add(i);
    all.Add(i);history.Enqueue(Math.Round(i.Fps,1));if(history.Count>36)history.Dequeue();
@@ -387,6 +426,7 @@ namespace KModeMonitor {
    }
    live.active=true;live.utc=now.ToString("o");live.seconds=(int)Math.Max(0,(now-started).TotalSeconds);
    live.history=history.ToArray();live.samples=all.state.samples;live.near=all.state.near;live.hitches=all.state.hitches;live.slow=all.state.slow;
+   live.compileThrottled=all.state.compileThrottled;live.pipelineHitches=all.state.pipelineHitches;live.worstPipelineWaitMs=all.state.worstPipelineWaitMs;
    reader.Decorate(live,now,true);ScreenFallback(live);
    all.Hardware(live);
    if(bench!=null){
@@ -401,6 +441,7 @@ namespace KModeMonitor {
    if(bench!=null)FinishBenchmark(now,(now-bench.started).TotalSeconds>=60);
    bool crash=reader.fatal||(exit.HasValue&&exit.Value!=0&&!reader.closed);
    var s=all.Report(now,reader,true,crash);ScreenFallback(s);
+   if(direct)s.tune=false;
    if(crash&&s.error==""){
     s.error="Abnormal process exit";
     s.fix="Review the log and try a known good profile. A forced close can also cause this result.";
@@ -420,6 +461,9 @@ namespace KModeMonitor {
     summary.AppendLine("Below 25 real FPS in "+s.slow+" samples. At least one 100 ms frame in "+s.hitches+" of "+s.samples+" samples.");
     Program.Write(folder,name+".csv","utc,real_fps,p95_ms,worst_ms\r\n"+String.Join("\r\n",intervals.Select(i=>String.Format(CultureInfo.InvariantCulture,"{0:o},{1:F2},{2:F2},{3:F2}",i.stamp,i.Fps,i.p95,i.worst))));
    }else summary.AppendLine("This runner did not report frame intervals.");
+   if(s.compileThrottled)summary.AppendLine("VODKA slowed shader preparation when Windows was low on memory.");
+   if(s.pipelineHitches>0)summary.AppendLine("Long frames with pipeline waits of at least 10 ms    "+s.pipelineHitches+
+    ". Longest reported pipeline wait    "+s.worstPipelineWaitMs.ToString("0.0")+" ms.");
    if(s.ramFree>=0)summary.AppendLine("Lowest free system RAM was "+s.ramFree.ToString("0")+" MiB.");
    if(s.screen!="")summary.AppendLine("Output "+s.screen+".");
    summary.AppendLine(s.issue+"   "+s.tip);
@@ -481,10 +525,34 @@ namespace KModeMonitor {
   static extern Microsoft.Win32.SafeHandles.SafeProcessHandle OpenProcess(uint rights,bool inherit,int id);
   [DllImport("kernel32.dll",SetLastError=true)]
   static extern bool GetExitCodeProcess(Microsoft.Win32.SafeHandles.SafeProcessHandle handle,out uint code);
-  internal static void Observe(Process target,Action tick){
+  // A waiting monitor can discover the game before the explicit handoff.
+  // Bind its metadata to the current Windows process, never a log path in JSON.
+  static Session OpenSession(string root,string runner,int pid,DateTime started,bool direct){
+   if(runner=="vodka"){
+    try{
+     string data=Path.Combine(root,"KMode");
+     var meta=new FileInfo(Path.Combine(data,"desk-run.json"));
+     if(meta.Exists&&meta.Length<=4096&&(meta.Attributes&FileAttributes.ReparsePoint)==0){
+      var doc=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(meta.FullName));
+      DateTime time;
+      if(doc!=null&&doc.ContainsKey("pid")&&doc.ContainsKey("started")&&pid.Equals(doc["pid"])&&
+         DateTime.TryParseExact(doc["started"] as string,"o",CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind,out time)&&
+         time.Kind==DateTimeKind.Utc&&Math.Abs((time-started).TotalSeconds)<2){
+       object size,enabled;
+       string requested=doc.TryGetValue("size",out size)?size as string:"";
+       if(requested!="1920x1080"&&requested!="2560x1440")requested="";
+       string log=doc.TryGetValue("logging",out enabled)&&true.Equals(enabled)?Path.Combine(data,"DeskRuntime.log"):null;
+       return new Session(root,runner,log,started,true,requested);
+      }
+     }
+    }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
+   }
+   return new Session(root,runner,direct?null:Resolve(runner),started,direct);
+  }
+  internal static void Observe(Process target,Action tick,bool direct=false){
    using(var exitHandle=OpenProcess(0x1000,false,target.Id)){
     var runner=target.ProcessName.ToLowerInvariant();
-    var session=new Session(Root,runner,Resolve(runner),target.StartTime.ToUniversalTime());
+    var session=OpenSession(Root,runner,target.Id,target.StartTime.ToUniversalTime(),direct);
     using(var sensors=new Sensors(target.Id)){
      while(!target.HasExited){
       tick();
@@ -516,6 +584,48 @@ namespace KModeMonitor {
   static string Frame(DateTime time,int frames,double longest){
    return Stamp(time)+"larp_gpu::host: times between presents over "+frames+" frames: shortest 12 ms, median 34, 95th percentile 46.2, 99th 54.8, longest "+longest+"; total interval 5000000 us\n"+
     Stamp(time)+"larp_gpu::host: 24.0 fps, 41.6 ms/frame (19.6 ms preparing: copies), 5645 draws/frame\n";
+  }
+  static void VerifyDesktop(string folder,DateTime at){
+   var data=Path.Combine(folder,"KMode");
+   var meta=Path.Combine(data,"desk-run.json");
+   var log=Path.Combine(data,"DeskRuntime.log");
+   var good=Path.Combine(data,"last-good.json");
+   var profile=File.ReadAllText(good);
+   const int pid=415;
+   Action<int,DateTime,bool> metadata=(id,time,capture)=>File.WriteAllText(meta,Json.Serialize(
+     new{pid=id,size="2560x1440",started=time.ToString("o"),logging=capture}));
+   Func<Snapshot> observe=()=>OpenSession(folder,"vodka",pid,at,true).Stop(at.AddSeconds(133),0);
+   File.WriteAllText(log,Stamp(at.AddSeconds(1))+"ERROR DXGI_ERROR_DEVICE_HUNG obsolete-message\n");
+   metadata(416,at,true);
+   Assert(observe().screen==""&&observe().error=="","unrelated desktop pid");
+   metadata(pid,at.AddMinutes(-1),true);
+   Assert(observe().screen==""&&observe().error=="","reused desktop pid");
+   metadata(pid,at,false);
+   Assert(observe().screen=="2560x1440"&&observe().error=="","no desktop log");
+   metadata(pid,at,true);
+   File.SetLastWriteTimeUtc(log,at.AddMinutes(-5));
+   Assert(observe().screen=="2560x1440"&&observe().error=="","stale desktop log");
+   File.WriteAllText(meta,"{invalid");
+   Assert(observe().screen=="","unreadable desktop metadata");
+   metadata(pid,at,true);
+   File.WriteAllText(good,"untouched");
+   var rows=new StringBuilder();
+   rows.AppendLine(at.AddMinutes(-3).ToString("o")+" ERROR DXGI_ERROR_DEVICE_HUNG deliberately-stale");
+   string hitch=" WARN larp_gpu::host: hitch: frame interval exceeded threshold dt_ms=76.2 pso_wait_ms=21.7 draws=5020 making=1";
+   rows.AppendLine(at.AddSeconds(2).ToString("o")+hitch.Replace("5020","13"));
+   rows.AppendLine(at.AddSeconds(3).ToString("o")+hitch.Replace("21.7","1.8"));
+   rows.AppendLine(at.AddSeconds(4).ToString("o")+hitch);
+   rows.AppendLine(at.AddSeconds(5).ToString("o")+" WARN larp_gpu::pipeline::make: host pipeline workers: low Windows memory headroom, throttling bulk compile");
+   for(int i=1;i<=26;i++)rows.Append(Frame(at.AddSeconds(i*5),110,75).Replace("[stderr] ",""));
+   File.WriteAllText(log,rows.ToString());
+   var session=OpenSession(folder,"vodka",pid,at,true);
+   var live=session.Poll(new Snapshot(),at.AddSeconds(131));
+   var end=session.Stop(at.AddSeconds(133),0);
+   Assert(live.screen=="2560x1440"&&live.fps==22&&end.samples==25&&end.error==""&&end.screen==live.screen,"raw desktop frames and size");
+   Assert(live.compileThrottled&&end.pipelineHitches==1&&live.worstPipelineWaitMs==21.7&&end.hitches==0,"pipeline diagnostics");
+   Assert(!end.tune&&File.ReadAllText(good)=="untouched","no classic tuning or backup during desktop sessions");
+   Assert(OpenSession(folder,"vodka",pid,at,false).Stop(at.AddSeconds(134),0).samples==25,"desktop handoff before signal");
+   File.WriteAllText(good,profile);
   }
   static void Verify(){
    var folder=Path.Combine(Output,"QA","Telemetry-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -549,6 +659,7 @@ namespace KModeMonitor {
    var heat=new Snapshot{thermal=true};heat.Evaluate();Assert(heat.issue.Contains("thermal"),"thermal alert");
    var empty=new Session(folder,"xcl","",now.AddSeconds(200)).Stop(now.AddSeconds(350),0);
    Assert(empty.fps<0&&!empty.tune&&!empty.crash,"unsupported runner");
+   VerifyDesktop(folder,now.AddMinutes(12));
    Write(Path.Combine(Output,"QA"),"monitor-test.txt","Passed real sensors, synthetic live stats, 60-second benchmark, metrics, save recovery, memory and thermal warnings, private diagnostics, unsupported runner.\r\n"+Json.Serialize(idle));
   }
  }

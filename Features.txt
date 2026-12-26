@@ -1,4 +1,32 @@
-GTA K MODE    /    3.2.1
+GTA K MODE    /    3.5.0
+
+NEW IN 3.5.0
+- Shaders & VRAM opens the dashboard from the classic hub.
+- Inspect shader hits, misses, damage, errors and signs of low RAM.
+- Run VODKA Balanced or Full preparation while the game is closed.
+- Choose Standard, Balanced or Low VRAM for each display.
+- Soften texture shimmer and review memory and temperature after play.
+- Direct sessions can capture a local runtime log and report pipeline waits.
+
+NEW IN 3.4.0
+VODKA frame generation now supports Off, 2x, 3x and 4x per screen.
+DLSS 5 Neural Rendering runs separately with a single pass when available.
+Changing between modes keeps the two features from running together.
+
+NEW IN 3.3.2
+Graphics saves texture quality, rendering mode and city detail per screen.
+Enable Apply DLSS at every launch to restore those settings before playing.
+
+NEW IN 3.3.1
+VODKA sync remembers Quality or Native rendering for each display.
+Find Render mode and Ray Reconstruction under Launchers > VODKA > Extra picture.
+
+NEW IN 3.3.0
+The GTA 6 Game Mode shortcut opens a separate VODKA dashboard.
+Choose laptop or external monitor, or let Auto detect select the display.
+Free RAM once, or repeat normal close requests during play.
+Wi-Fi and app cleanup are independent. Restore now leaves the game open.
+Review the last game's RAM report and check audio, mic and controller input.
 
 NEW IN 3.2.1
 Startup progress is separate from Quiet gameplay.

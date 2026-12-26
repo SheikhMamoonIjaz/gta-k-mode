@@ -39,3 +39,87 @@ foreach($test in 'direct','detect'){
 & $helper --memory Ram | Out-Null
 if($LASTEXITCODE -ne 0 -or (Test-Path "$dir\KMode\cleanup.json")){throw 'Empty list should not close anything'}
 'Passed empty app list'
+
+# A dashboard with no selected apps and Offline=false is an inert fixture.
+# All requests are directed at a private monitor root, never the installation.
+[IO.File]::WriteAllText("$dir\KMode\desk.json",'{"Focus":true,"Offline":false,"Selected":{},"Delay":0}')
+& $helper --memory DeskRam | Out-Null
+if($LASTEXITCODE -ne 0 -or (Test-Path "$dir\KMode\cleanup.json")){throw 'Empty dashboard selection should not close anything'}
+& $helper --session desk-2147483647 | Out-Null
+if($LASTEXITCODE -ne 4 -or (Test-Path "$dir\restore.json")){throw 'Missing title must never arm the session'}
+'Passed empty DeskRam and missing VODKA process checks'
+
+function Wait-DeskState([string]$Expected){
+ $deadline=[DateTime]::UtcNow.AddSeconds(16)
+ do{
+  if([IO.File]::Exists("$dir\KMode\desk-active.txt") -and ([IO.File]::ReadAllText("$dir\KMode\desk-active.txt") -eq $Expected)){return}
+  Start-Sleep -Milliseconds 100
+ }while([DateTime]::UtcNow -lt $deadline)
+ throw "Missing state $Expected in $dir"
+}
+function Start-TestHold {
+ $waiter=Start-Process -FilePath $helper -ArgumentList '--memory Activate' -WindowStyle Hidden -PassThru
+ Wait-DeskState 'waiting'
+ $saved=Get-Content "$dir\restore.json" -Raw | ConvertFrom-Json
+ if($saved.gameId -ne 0 -or $saved.apps.Count -or $saved.radios.Count -or $saved.wifi){throw 'Test hold was not inert'}
+ return $waiter
+}
+function Assert-TestRestored($Watcher) {
+ if(!$Watcher.WaitForExit(20000) -or $Watcher.ExitCode -ne 0){throw "Session failed to exit in $dir"}
+ Wait-DeskState 'normal'
+ if((Test-Path "$dir\restore.json") -or (Test-Path "$dir\restore.request") -or (Test-Path "$dir\KMode\desk-owner.txt")){throw 'Recovery files left behind'}
+}
+# A stale zero-PID journal from a prior exit should never masquerade as a live hold.
+[IO.File]::WriteAllText("$dir\restore.json",'{"gameId":0,"wifi":"","apps":[],"radios":[]}')
+$waiting=Start-TestHold
+& $helper --memory Restore | Out-Null
+Assert-TestRestored $waiting
+'Passed stale journal recovery and cancellation while waiting'
+
+[IO.File]::WriteAllText("$dir\Dummy.cs",@'
+using System;
+using System.IO;
+using System.Threading;
+class Dummy {
+ static void Main(){
+  string stop=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"done.fixture");
+  for(int i=0;i<480&&!File.Exists(stop);i++)Thread.Sleep(100);
+ }
+}
+'@)
+& "$fx\csc.exe" /nologo /target:winexe "/out:$dir\vodka.exe" "$dir\Dummy.cs"
+if($LASTEXITCODE){throw 'Dummy VODKA build failed'}
+foreach($flow in 'direct','handoff'){
+ if([IO.File]::Exists("$dir\done.fixture")){[IO.File]::Delete("$dir\done.fixture")}
+ if($flow -eq 'handoff'){$watcher=Start-TestHold}
+ $title=Start-Process -FilePath "$dir\vodka.exe" -ArgumentList ('run "'+$game+'\game_scarlett_master.exe" --execute --console series-s') -WindowStyle Hidden -PassThru
+ try{
+  $attach=Start-Process -FilePath $helper -ArgumentList ("--session desk-"+$title.Id) -WindowStyle Hidden -PassThru
+  if($flow -eq 'direct'){$watcher=$attach}
+  elseif(!$attach.WaitForExit(12000) -or $attach.ExitCode -ne 0){throw 'Handoff failed'}
+  Wait-DeskState 'active'
+  $saved=Get-Content "$dir\restore.json" -Raw | ConvertFrom-Json
+  if($saved.gameId -ne $title.Id -or $saved.apps.Count -or $saved.radios.Count -or $saved.wifi){throw 'Title mismatch or test was not inert'}
+  if($flow -eq 'direct'){
+   & $helper --memory Restore | Out-Null
+   Wait-DeskState 'normal'
+   if($watcher.HasExited -or $title.HasExited -or (Test-Path "$dir\restore.json")){throw 'Restore must leave title and telemetry running'}
+   & $helper --memory Activate | Out-Null
+   Wait-DeskState 'active'
+   if($title.HasExited -or !(Test-Path "$dir\restore.json")){throw 'Could not re-enable during gameplay'}
+  }
+ }finally{[IO.File]::WriteAllText("$dir\done.fixture","stop")}
+ Assert-TestRestored $watcher
+ if(!$title.WaitForExit(3000)){throw 'Title did not finish'}
+ $budget=Get-Content -Raw -LiteralPath "$dir\KMode\Last game memory.txt"
+ if($budget -notmatch 'Outside game below 8 GiB' -or $budget -notmatch 'Lowest available RAM'){throw 'No RAM summary'}
+ "Passed VODKA $flow fixture with gameplay, memory report and restoration"
+}
+# Simulate an interrupted session after its owner has gone away. No user
+# app PID is targeted and the monitor never terminates the game itself.
+$token=[guid]::NewGuid().ToString('N')
+[IO.File]::WriteAllText("$dir\KMode\desk-owner.txt",$token)
+[IO.File]::WriteAllText("$dir\restore.json",'{"gameId":0,"apps":[],"radios":[]}')
+& $helper --guard 2147483647 1 $token | Out-Null
+if($LASTEXITCODE -ne 0 -or (Test-Path "$dir\restore.json") -or (Test-Path "$dir\KMode\desk-owner.txt")){throw 'Interrupted owner was not restored'}
+'Passed guard recovery from interrupted monitor'

@@ -1,4 +1,64 @@
-GTA K MODE    /    3.2.1    /    Windows x64
+GTA K MODE    /    3.5.0    /    Windows x64
+
+GTA 6 GAME MODE
+Choose Shaders & VRAM in the classic hub or open GTA 6 Game Mode.
+In Video memory, choose a screen and then Standard, Balanced or Low VRAM.
+Balanced requests about 80% of detected video memory. Low VRAM requests
+about 70%, skips preloading an extra upscaler and lowers texture detail
+one step when automatic DLSS is on. Targets vary by card and driver.
+Switch back to Balanced for your usual texture preference. Reduce texture
+shimmer softens fine patterns on distant surfaces. Both apply at launch.
+
+In Shaders, check the log date before interpreting an old warning.
+With the game and VODKA launcher closed, select Balanced and Prepare
+shaders. Full takes longer. Both retain your cache. The dashboard
+records the time of the last successful preparation. New areas can
+still cause a brief pause. Video memory shows the last session's
+peak VRAM, lowest available RAM and highest GPU temperature.
+
+Save a local performance log is on by default. Each logged launch
+replaces KMode\DeskRuntime.log. Paths may be included. Turn this off
+in Shaders to skip new capture. Keep raw logs private.
+
+Under Graphics, choose a display and enable Apply DLSS at every launch
+to save your preferred VODKA picture when using Start GTA 6. Quality is
+recommended. Ultra Quality increases rendering load. This profile uses
+Reflex and Ray Reconstruction. Choose Off, 2x, 3x or 4x generation, or
+turn on DLSS 5 Neural Rendering for an experimental single pass. This
+turns off generation to prevent a known conflict. Switching it back off
+restores the previous multiplier. VODKA decides runtime availability.
+The classic launcher has these controls under Graphics > Fine tune.
+Raw reflections stay off in Game Mode. Changed settings are backed up
+under KMode\Saves. Launching directly in VODKA uses its last saved choices.
+Setup adds a second desktop shortcut for VODKA. For portable use, run
+"GTA K Mode.exe" --desk from the extracted folder. Opening the dashboard
+alone leaves your apps and network alone.
+
+1. Save your work. In App cleanup, uncheck anything you want to keep.
+   All 24 supported apps are initially selected. Some will ask you to
+   save, stay in the tray or decline to close.
+2. Auto detect prefers a 2560 x 1440 display and falls back to a
+   1920 x 1080 display. Click a profile to pin it. Game files lets you
+   set a different frame rate limit for each one. F11 toggles full screen.
+3. Start GTA 6 uses the VODKA runtime directly. By default the session
+   requests normal app closure and disables Wi-Fi during play. Switch
+   either off in Overview. If Windows blocks radio control, the helper
+   tries a reversible disconnect when it has a saved Wi-Fi profile.
+4. Free RAM requests app closure once and leaves networking unchanged.
+   Turn on now starts your selected actions immediately and waits up to
+   15 minutes for the game. Use this to prepare before loading the game
+   or start cleanup while the game is running.
+5. The dashboard closes on a successful launch. Reopen it to check RAM
+   and use Restore now (Ctrl+R) without quitting your game. Restore also
+   runs on game exit. If interrupted, use Restore Wi-Fi and Apps on the
+   desktop. Some app tabs, calls and transfers need manual attention.
+6. After a VODKA session, see App cleanup > Last game RAM report.
+   The 8 GiB goal tracks RAM outside the game. It is an estimate.
+   It does not limit the game, reserve memory or guarantee performance.
+   Audio & input uses Windows defaults. The optional eight-second
+   microphone level test saves no audio.
+
+THE ORIGINAL GTA K MODE SHORTCUT
 
 FIRST DRIVE
 1. Extract the entire ZIP. Double-click GTA K Mode Setup.exe for a desktop

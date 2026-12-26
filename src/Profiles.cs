@@ -14,13 +14,20 @@ namespace Coast {
   public int Cap=30, Distance=60, Crowd=50, Traffic=50;
   public bool Generation=true, Reflex=true, Full=true, Blur=false, Vertical=false, HDR=false;
   public bool Windowed=false;
+  public int VodkaFactor=-1;
+  public bool Neural=false;
+  [ScriptIgnore] public int PreferredFactor{get{return VodkaFactor<0?(Generation?2:0):VodkaFactor;}}
+  public int Factor(int launcher){return launcher==0?(Neural?0:PreferredFactor):(Generation?2:0);}
+  public string FrameText(int launcher){return Factor(launcher)==0?"Off":Factor(launcher)+"×";}
   public string Sharp="default",Hud="default",Gamma="default",Placement="default";
   public int Workers=8;
   public string Budget="default";
   public Dictionary<string,string> VDetail=new Dictionary<string,string>();
   public Dictionary<string,string> Detail=new Dictionary<string,string>();
+  [ScriptIgnore] public bool Quality{get{string mode;return VDetail!=null&&VDetail.TryGetValue("upscaler_mode",out mode)&&mode=="quality";}}
   public static Profile New(bool monitor){return monitor? new Profile{Distance=50,Crowd=40,Traffic=40}:new Profile();}
   public void Check(){
+   if(VodkaFactor!=-1)VodkaFrames.Value(VodkaFactor,Neural);
    if(!new[]{"keep","off","hardware"}.Contains(Ray))throw new InvalidDataException("Unknown ray tracing mode.");
    if(!new[]{"default","0.1","0.2","0.3","0.4","0.5","0.6","0.7","0.8","0.9","1","off"}.Contains(Sharp)||
     !new[]{"default","50%","75%","100%","125%","150%"}.Contains(Hud)||!new[]{"default","centered","screen edges"}.Contains(Placement)||
@@ -118,7 +125,7 @@ namespace Coast {
    }return false;
   }
   public static bool InGame(){return Hub.ActiveRun()||Running(V+@"\vodka.exe")||Running(L+@"\bin\larp.exe")||File.Exists(Path.Combine(Root,"restore.json"));}
-  static string SetIni(string s,string key,string value,bool extra=false){
+  internal static string SetIni(string s,string key,string value,bool extra=false){
    var section=Regex.Match(s,extra?@"(?im)^[ \t]*\[untested\][ \t]*\r?$":@"(?im)^[ \t]*\[(?:picture|video)\][ \t]*\r?$");
    if(extra&&!section.Success)throw new InvalidDataException("The advanced options section is missing.");
    int begin=section.Success?section.Index+section.Length:0;
@@ -149,7 +156,7 @@ namespace Coast {
       {"skipIntro",opts.Intro},{"autoMinimize",opts.Minimize},{"asyncCompute",opts.Async},{"subrenderWorkers",p.Workers},
       {"vsync",p.Vertical},{"allowTearing",!p.Vertical},{"perfOverlay",!opts.Quiet&&opts.Overlay},{"hidePipelineBanner",!opts.Banner},
       {"prepareMode",opts.Prepare}
-    })set(launch,a.Key,a.Value);
+    })if(a.Key!="perfOverlay"||launch.ContainsKey(a.Key))set(launch,a.Key,a.Value);
     if(launch.ContainsKey("lazyPipelines"))set(launch,"lazyPipelines",opts.LazyStart);
     if(p.Ray!="keep")set(launch,"rt","hardware");
     set(j,"rememberWindowState",opts.Remember);set(theme,"preset",opts.Skin);
@@ -163,9 +170,10 @@ namespace Coast {
     foreach(var v in p.VDetail){
      var setting=vodka.FirstOrDefault(d=>d.Key==v.Key);
      if(setting==null||!setting.Values.Contains(v.Value))throw new InvalidDataException("Check the extra picture choices in VODKA.");
+     if(v.Key=="upscaler_mode")continue; // Apply alongside the selected upscaler below.
      if(v.Value!="default"||Regex.IsMatch(s,@"(?im)^"+v.Key+@"\s*="))s=SetIni(s,v.Key,v.Value);
     }
-    if(opts.Quiet)s=SetIni(s,"perf_alerts","off");
+    if(opts.Quiet){s=SetIni(s,"perf_alerts","off");if(Regex.IsMatch(s,@"(?im)^perf_overlay\s*="))s=SetIni(s,"perf_overlay","off");}
     else if(Regex.IsMatch(s,@"(?im)^\s*perf_alerts\s*=\s*off\b"))s=SetIni(s,"perf_alerts","default");
     s=SetIni(s,"draw_scale",p.Distance+"%");
     s=SetIni(s,"crowd_density",p.Crowd+"%");
@@ -183,8 +191,12 @@ namespace Coast {
    }
    s=SetIni(s,"motion_blur",p.Blur?"on":"off");s=SetIni(s,"hdr",p.HDR?"on":"off");
    if(index==3||p.Sharp!="default"||Regex.IsMatch(s,@"(?im)^upscaler_sharpening\s*="))s=SetIni(s,"upscaler_sharpening",p.Sharp);
-   s=SetIni(s,"upscaler",Machine.Dlss||Testing?"dlss":"fsr");s=SetIni(s,"upscaler_mode","native");
-   s=SetIni(s,"frame_generator",Machine.Dlss||Testing?"dlss":"fsr");s=SetIni(s,"frame_generation",p.Generation?"2x":"off");
+   s=SetIni(s,"upscaler",Machine.Dlss||Testing?"dlss":"fsr");s=SetIni(s,"upscaler_mode",index==1&&p.Quality?"quality":"native");
+   s=SetIni(s,"frame_generator",Machine.Dlss||Testing?"dlss":"fsr");
+   if(index==1){
+    if(!Testing&&!Machine.Gen&&(p.PreferredFactor>2||p.Neural))throw new InvalidDataException("Select a supported VODKA graphics mode on this GPU.");
+    s=VodkaFrames.Apply(s,p.PreferredFactor,p.Neural);
+   }else s=SetIni(s,"frame_generation",p.Generation?"2x":"off");
    s=SetIni(s,"reflex",p.Reflex?"on":"off");s=SetIni(s,"texture_detail",p.Full?"full":"1 level down");
    return s;
   }
@@ -217,7 +229,7 @@ namespace Coast {
     var j=json.Deserialize<Dictionary<string,object>>(other);var l=(Dictionary<string,object>)j["launch"];
     if(l.ContainsKey("rt"))p.Ray="hardware";p.Preset="Custom";
     p.Vertical=(bool)l["vsync"];p.Workers=Convert.ToInt32(l["subrenderWorkers"]);
-    opts.Weather=(bool)l["weatherFix"];opts.Rain=(bool)l["rainFix"];opts.Triggers=(bool)l["dsTriggers"];opts.Haptics=(bool)l["dsHaptics"];opts.Intro=(bool)l["skipIntro"];opts.Minimize=(bool)l["autoMinimize"];opts.Overlay=(bool)l["perfOverlay"];opts.Banner=!(bool)l["hidePipelineBanner"];opts.Async=(bool)l["asyncCompute"];
+    opts.Weather=(bool)l["weatherFix"];opts.Rain=(bool)l["rainFix"];opts.Triggers=(bool)l["dsTriggers"];opts.Haptics=(bool)l["dsHaptics"];opts.Intro=(bool)l["skipIntro"];opts.Minimize=(bool)l["autoMinimize"];opts.Overlay=l.ContainsKey("perfOverlay")&&(bool)l["perfOverlay"];opts.Banner=!(bool)l["hidePipelineBanner"];opts.Async=(bool)l["asyncCompute"];
     opts.LazyStart=l.ContainsKey("lazyPipelines")&&(bool)l["lazyPipelines"];opts.Prepare=(string)l["prepareMode"];opts.Remember=(bool)j["rememberWindowState"];
     opts.Skin=(string)((Dictionary<string,object>)j["theme"])["preset"];
    }else{
@@ -225,8 +237,16 @@ namespace Coast {
     p.Hud=Value(settings,"hud_scale");p.Placement=Value(settings,"hud_placement");p.Gamma=Value(settings,"gamma");p.Budget=Value(other,"stream_budget");
    }
    string rate=Value(settings,"frame_generation");
-   if(rate!="2x"&&rate!="off"&&rate!="default")throw new InvalidDataException("This profile accepts only 2× generation or Off.");
-   p.Generation=rate=="2x";p.Full=!Value(settings,"texture_detail").Contains("down");
+   if(i==0){
+    if(!new[]{"off","default","2x","3x","4x"}.Contains(rate))throw new InvalidDataException("Unsupported VODKA frame multiplier.");
+    p.Neural=Optional(settings,"neural_rendering","off")=="on";
+    if(rate.EndsWith("x"))p.VodkaFactor=int.Parse(rate.Substring(0,1));
+    else if(!p.Neural)p.VodkaFactor=0;
+   }else{
+    if(rate!="2x"&&rate!="off"&&rate!="default")throw new InvalidDataException("LarpCity supports 2× generation or Off.");
+    p.Generation=rate=="2x";
+   }
+   p.Full=!Optional(settings,"texture_detail",p.Full?"full":"1 level down").Contains("down");
    p.Reflex=Value(settings,"reflex")!="off";p.Check();
    if(index==0)opts.Laptop=p;else opts.Monitor=p;
    opts.Screen=index;opts.Automatic=false;
@@ -251,6 +271,8 @@ namespace Coast {
    var list=new List<Item>();
    Action<string,string,string,string> add=(key,title,hint,values)=>{
     list.Add(new Item{Key=key,Title=title,Hint=hint,Current=Optional(settings,key,"default"),Values=("default|"+values).Split('|')});};
+   add("upscaler_mode","Render mode","Quality scales up a lower resolution. Native and Default render at the display resolution.","native|quality");
+   add("ray_reconstruction","Ray Reconstruction","Use DLSS to clean up ray-traced reflections on an RTX GPU.","off|on");
    add("panel_scale","Overlay size","Change the size of the F9 information panel.","75%|100%|125%|150%|200%");
    add("first_person","First-person view","Use the character’s viewpoint on foot and while driving. F7 switches views.","off|on");
    add("first_person_fov","First-person field of view","A larger number shows more of the scene.",String.Join("|",Enumerable.Range(70,51)));
@@ -264,7 +286,7 @@ namespace Coast {
    add("aim_vignette","Shading while aiming","Darken the corners while aiming.","off|on");
    add("dark_edges","Dark edges","Switch back to On if square blocks appear.","off|on");
    add("heat_haze","Heat haze","Shimmer over hot surfaces.","off|on");
-   foreach(var d in list.Skip(8))d.Experimental=true;
+   foreach(var d in list.Skip(10))d.Experimental=true;
    return list;
   }
   public static List<Item> DetailList(){
@@ -364,6 +386,7 @@ namespace Coast {
       throw new IOException("Set up this launcher in Updates, then open its own settings once.");
      }
     }
+    if(i==1&&!Testing&&o.Current.Neural)VodkaFrames.CheckModel();
     string path=Paths[i];var before=Read(path);byte[] after;
     if(i==5){
      string normalized=Format(o);
@@ -381,10 +404,19 @@ namespace Coast {
    }
    return list;
   }
-  public static void Commit(List<Change> list){
+  public static void Commit(List<Change> list){CommitCore(list,false);}
+  internal static void CommitPicture(Change picture){
+   if(picture.Id!=1)throw new InvalidOperationException("Expected a VODKA picture change.");
+   bool waiting=Armed()&&File.Exists(Root+"restore.json")&&
+    File.ReadAllText(Path.Combine(Root,@"KMode\desk-active.txt")).Trim()=="waiting"&&
+    !Running(Path.Combine(V,"vodka.exe"))&&!Running(Path.Combine(L,@"bin\larp.exe"))&&
+    !Running(Path.Combine(Integrations.GameDir,"game_scarlett_master.exe"));
+   CommitCore(new List<Change>{picture},waiting);
+  }
+  static void CommitCore(List<Change> list,bool waiting){
    if(list.Count==0)return;
    if(!Testing){
-    if(InGame()&&list.Any(x=>x.Id!=5))throw new IOException("Finish the current session before changing game settings.");
+    if(!waiting&&InGame()&&list.Any(x=>x.Id!=5))throw new IOException("Finish the current session before changing game settings.");
     if(list.Any(x=>x.Id<2)&&Running(Targets[0]))throw new IOException("Close VODKA before syncing. Use Save only if you just want to keep your edits.");
     if(list.Any(x=>x.Id==4)&&Running(Targets[1]))throw new IOException("Close Project Americas before changing its settings.");
     if(list.Any(x=>x.Id==2||x.Id==3))CheckPath();
@@ -491,6 +523,16 @@ namespace Coast {
    var round=Clone(o);ReadProfile(round,2);ReadProfile(round,0);
    Assert(o.Current.Detail.All(e=>round.Current.Detail[e.Key]==e.Value)&&o.Current.VDetail.All(e=>round.Current.VDetail[e.Key]==e.Value),"every extra setting");
    Assert(Plan(o,-1).Count==0,"all picture settings idempotent");
+   Assert(Value(File.ReadAllText(Files[1]),"upscaler_mode")=="quality"&&Value(File.ReadAllText(Files[1]),"ray_reconstruction")=="on"&&
+    Value(File.ReadAllText(Files[3]),"upscaler_mode")=="native","VODKA quality and independent LarpCity rendering");
+   foreach(int f in new[]{3,4}){
+    var trial=Clone(o);trial.Current.VodkaFactor=f;Commit(Plan(trial,0));ReadProfile(trial,0);
+    Assert(trial.Current.Factor(0)==f&&trial.Current.Factor(2)==2,"Import "+f+"x and keep LarpCity separate");
+    trial.Current.Neural=true;Commit(Plan(trial,0));ReadProfile(trial,0);
+    Assert(trial.Current.Neural&&trial.Current.Factor(0)==0&&trial.Current.PreferredFactor==f&&
+     Value(File.ReadAllText(Files[1]),"neural_rendering_passes")=="1x","Neural switch and remembered multiplier");
+   }
+   Commit(Plan(o,0));
    var all=Files.Select(f=>File.ReadAllText(f)).ToArray();
    o.Current.Generation=false;o.Current.Cap=40;o.Current.Traffic=65;o.Current.Sharp="0.2";o.Current.Blur=true;o.Current.Vertical=true;
    o.Runner="revictory";o.ConsoleMode["revictory"]="s";o.RunnerGpu["revictory"]="nvidia";o.Lang="fr";

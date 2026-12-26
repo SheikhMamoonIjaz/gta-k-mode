@@ -25,7 +25,10 @@ namespace Coast {
   public static int Video;
   public static bool Dlss,CanRT,Gen;
   public static string[] Modes={"Recommended","Low","Balanced","High","Ultra","Ultra RT"};
-  public static string Native{get{return Dlss?"Native DLAA":"FSR native";}}
+  public static string Picture(Options o){
+   if(o.Launcher==0&&o.Current.Quality)return Dlss?"DLSS Quality":"FSR Quality";
+   return Dlss?"Native DLAA":"FSR native";
+  }
   static Machine(){
    byte[] raw=new byte[64];raw[0]=64;Total=GlobalMemoryStatusEx(raw)?Math.Round(BitConverter.ToUInt64(raw,8)/1073741824.0):0;
    try{
@@ -89,7 +92,7 @@ namespace Coast {
     int i=j;bool supported=i!=5||Machine.CanRT;
     Choice(230+(i%3)*270,218+(i/3)*79,258,70,Machine.Modes[i],supported?hints[i]:"GPU not detected",ids[i],p.Preset==Machine.Modes[i],()=>ApplyMode(i),i==5?pink:i==0?mint:gold);
    }
-   Cap("ACTIVE SETTINGS",230,393);Label(p.Preset+"    /    "+Machine.Native+"    /    "+p.Cap+" real FPS limit",395,390,15,fg,true);
+   Cap("ACTIVE SETTINGS",230,393);Label(p.Preset+"    /    "+Machine.Picture(opt)+"    /    "+p.Cap+" real FPS limit",395,390,15,fg,true);
    int[] v={p.Distance,p.Crowd,p.Traffic};
    for(int i=0;i<3;i++){
     int x=230+i*270;

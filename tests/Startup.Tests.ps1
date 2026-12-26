@@ -15,6 +15,10 @@ if($s.launch.perfOverlay -or $s.launch.hidePipelineBanner -or !$s.launch.lazyPip
 if($s.profiles.Alt.launch.resolution -ne '800x600' -or $s.profiles.Alt.launch.prepareMode -ne 'fast'){throw 'Named profile changed'}
 if($sync::Update($updated,0,$options) -cne $updated){throw 'Second sync was not stable'}
 'Passed separate startup and gameplay controls, named profiles and repeat sync'
+$modern=$settings.Replace('"perfOverlay":true,','')
+$modernResult=$sync::Update($modern,0,$options)|ConvertFrom-Json
+if($modernResult.launch.PSObject.Properties.Name -contains 'perfOverlay'){throw 'Recreated obsolete JSON overlay key'}
+'Passed updated VODKA schema'
 $sync::A="$work\A"
 $sync::L="$work\L"
 $app.GetType('Coast.Integrations').GetProperty('GameDir').GetSetMethod($true).Invoke($null,@("$work\game"))

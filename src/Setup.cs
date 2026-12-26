@@ -25,7 +25,7 @@ namespace Coast {
     if(!String.Equals(Path.GetDirectoryName(old),dest,StringComparison.OrdinalIgnoreCase)&&
      !((string)link.Arguments).Contains(Path.Combine(dest,"GameMode.ps1")))throw new IOException("Please rename the existing "+name+" shortcut first.");
    }
-   link.TargetPath=Path.Combine(dest,args==""?App:"KMonitor.exe");
+   link.TargetPath=Path.Combine(dest,args==""||args=="--desk"?App:"KMonitor.exe");
    link.WorkingDirectory=dest;link.Arguments=args;
    link.IconLocation=Path.Combine(dest,@"KMode\K.ico")+",0";
    link.WindowStyle=1;link.Description=name;link.Save();
@@ -50,7 +50,7 @@ namespace Coast {
    }finally{if(ours)File.Delete(flag);}
   }
   static void Check(string dest){
-   if(Active("GTA.K.Mode.Interface")||Active("GTAKMode.NativeSession.v32")||Active("GTAKMode.LauncherUpdates")||
+   if(Active("GTA.K.Mode.Desk")||Active("GTA.K.Mode.Interface")||Active("GTAKMode.NativeSession.v32")||Active("GTAKMode.LauncherUpdates")||
       File.Exists(Path.Combine(dest,"restore.json"))||File.Exists(Path.Combine(dest,@"KMode\cleanup.json")))
     throw new IOException("Finish any active game, use Restore now if needed, then close GTA K Mode before setup.");
   }
@@ -75,6 +75,7 @@ namespace Coast {
     if(File.Exists(Path.Combine(dest,script))&&File.Exists(Path.Combine(dest,App)))files.Add(script,null);
    FileBatch.Apply(dest,backup,files,()=>Check(dest),()=>{
     Link(shell,"GTA K Mode",dest,"");
+    Link(shell,"GTA 6 Game Mode",dest,"--desk");
     Link(shell,"Restore Wi-Fi and Apps",dest,"--memory Restore");
    });
    return dest;

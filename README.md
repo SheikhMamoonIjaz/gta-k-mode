@@ -1,12 +1,62 @@
 # GTA K Mode
 
-**Windows x64** · [Download v3.2.1](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.2.1/GTA-K-Mode-3.2.1-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
+**Windows x64** · [Download v3.5.0](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases/download/v3.5.0/GTA-K-Mode-3.5.0-Windows-x64.zip) · [Release notes](https://github.com/SheikhMamoonIjaz/gta-k-mode/releases) · [MIT license](LICENSE)
 
 A Windows desktop companion for GTA 6. Choose a launcher and display, run a drive, then check real frame timing and memory pressure. The animated pixel skyline and controller artwork are drawn locally. The launcher window closes during play by default.
 
-![GTA K Mode play screen](docs/Play.png)
+![GTA 6 Game Mode with laptop and monitor display profiles](docs/Dashboard.png)
 
 Created by [Sheikh Mamoon Ijaz](https://github.com/SheikhMamoonIjaz). See [Credits](CREDITS.md) for the launcher teams and acknowledgements.
+
+## Start with the VODKA dashboard
+
+Open **GTA 6 Game Mode** on the desktop, or choose **Shaders & VRAM** in the classic hub. The dashboard runs VODKA directly and saves a separate profile for each display. Save open work before starting the game. **Close selected apps** and **Turn Wi-Fi off** start enabled on a fresh setup.
+
+### Video memory
+
+Choose a screen, then pick a mode. The setting applies when you start the game from this dashboard.
+
+| Mode | Memory target | What changes |
+| --- | --- | --- |
+| Standard | VODKA decides | Uses the normal runtime policy. |
+| Balanced | About 80% | Releases idle DLSS Super Resolution memory during Ray Reconstruction. |
+| Low VRAM | About 70% | Also defers the fallback upscaler. With automatic DLSS enabled, lowers texture detail one level. |
+
+Targets are rounded to 256 MiB and stay at or above 8 GiB. Small, unknown or unsupported adapters use automatic budgeting. Actual use varies with the renderer, Windows and the scene. A lower target can trade texture detail or streaming smoothness for extra headroom. Switch back to Balanced to recover your saved texture choice. **Reduce texture shimmer** softens fine patterns when upscaling. Leave it off if the picture looks too soft.
+
+Check **Last session** for peak graphics memory, minimum available system RAM and maximum GPU temperature. A thermal limit or very little available system RAM can cause uneven frame times even when the GPU has free memory.
+
+![Video memory profiles and a sample session](docs/VideoMemory.png)
+
+### Shaders
+
+1. Close the game and VODKA launcher. Choose **Shaders → Refresh**. Check the date and source of the log. A cache miss can be a shader that needs compiling for the first time.
+2. Choose **Balanced → Prepare shaders** to warm compute pipelines and previously used graphics pipelines. **Full** checks more pipelines and can take longer. Keep the window open until preparation finishes. Both options reuse the existing cache and leave the network and other apps alone.
+3. After playing, compare the same route. The log can show whether VODKA slowed compilation under memory pressure and whether long frames included pipeline waits. New scenes can still trigger compilation. The page separates the log date from the last successful preparation.
+
+![Shader report with example counters and pipeline waits](docs/Shaders.png)
+
+The screenshots in this section and the dashboard above use sample session data. No game content is included.
+
+### Graphics and controls
+
+![Per-screen graphics options](docs/GameGraphics.png)
+
+Open **Graphics** in GTA 6 Game Mode or **Graphics → Fine tune** in the classic VODKA hub. Each stores settings per display. Choose Off, 2×, 3× or 4×. The dashboard's **Apply now** writes the edited graphics profile to VODKA while the game is closed. **Start GTA 6** uses the active screen profile when automatic graphics are enabled.
+
+DLSS 5 Neural Rendering is experimental. It requests a single pass and pauses frame generation. Switching it off restores your previous multiplier. Selecting any frame option exits Neural Rendering. VODKA and the installed NVIDIA runtime determine actual availability. Changes take effect when you next start the game.
+
+In the classic hub, **Launchers → VODKA → Extra picture** now saves **Render mode** and **Ray Reconstruction** independently per screen. Quality preserves the selected output size while upscaling. LarpCity keeps its own native setting.
+
+Run setup from this build, then open **GTA 6 Game Mode** on the desktop. The classic **GTA K Mode** shortcut still manages all three launchers and updates. For the portable dashboard, run `"GTA K Mode.exe" --desk` from a writable distribution folder.
+
+- **Start GTA 6** opens the configured game directly through VODKA. Auto detect prefers an active 2560 × 1440 output, then a 1920 × 1080 output. The two profiles have separate 30, 40 and 60 FPS limits. Output resolution is separate from the game's internal rendering scale. Use **Shaders** for preparation before a drive.
+- **App cleanup** shows eligible private memory and background apps with no supported close window. Save work first. The initial selection covers all 24 supported applications. Change it before playing to keep any of them open. **Free RAM** asks once and leaves Wi-Fi alone. **Turn on now** can prepare before launch, wait up to 15 minutes, or attach during gameplay.
+- At launch, the dashboard checks configured paths, starts the local runtime, then hands its process ID to the session monitor. It closes the dashboard after handoff. The monitor checks roughly every five seconds for returning windows. Close requests use exact installation paths in the current Windows session and respect save prompts. The helper never purges standby memory, forces app termination, stops services, or modifies device drivers. Some apps keep background processes running.
+- The independent Wi-Fi option uses Windows WLAN controls, with a disconnect fallback for a known saved connection. Bluetooth, USB, audio and Ethernet remain available. The helper saves recovery state first. **Restore now** ends cleanup while leaving the game open. The desktop **Restore Wi-Fi and Apps** shortcut also retries incomplete recovery. Reopening an application does not recover every document or app session.
+- The optional mic meter checks the Windows default input locally for eight seconds. It saves no audio and never changes device settings.
+- **Last game RAM report** under **App cleanup** opens a local text report after a VODKA session. Background RAM is physical RAM in use less verified game and VODKA private resident bytes. It includes shared memory and Windows allocations. The 8 GiB goal is measured, with no enforced limit. The laptop and monitor request that VODKA skip optional GPU copies below 1024 and 1536 MiB of available host memory respectively. These thresholds do not reserve RAM.
+- The dashboard stores its preferences separately in `KMode/desk.json`. Automatic graphics writes supported picture settings to VODKA with backups. The video memory budget and shimmer control apply to the launched process. **Shaders → Save a local performance log** is on by default. Each logged launch replaces `KMode/DeskRuntime.log`. It may contain local paths. Switch it off to skip capture on future runs. The monitor checks the session identity before reading timing data. No background service or startup job is installed.
 
 ## Update first, then play
 
@@ -35,7 +85,7 @@ GTA K Mode is independent. The release contains the companion app, original artw
 
 In **Launchers → VODKA → Startup & style**, enable **Startup progress** and **Lighter startup**. For launches through GTA K Mode, the progress banner is scoped to startup. The first player prompt can appear over a dark background. Confirm **Player** with the controller or the displayed key. Another pipeline pass can follow the loading images. Wait for that counter to finish. Frame counts from these menus do not measure gameplay.
 
-Keep the existing cache during the [VODKA 0.7.7 upgrade](https://github.com/skuza-oss/vodka/releases/tag/v0.7.7). With the game closed, use VODKA’s shader preparation tool to rebuild translations. **Balanced** prepares a smaller set of pipelines. Lighter startup can move some compilation to the first visit to a scene.
+Keep the existing cache while updating VODKA. With the game closed, open **Shaders** in the dashboard to prepare translations. **Balanced** prepares a smaller set of pipelines. Lighter startup can move some compilation to the first visit to a scene.
 
 ## Start CNF through Project Americas
 

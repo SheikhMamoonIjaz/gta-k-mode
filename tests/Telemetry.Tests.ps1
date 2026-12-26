@@ -19,10 +19,16 @@ function Read-MonitorSample([string]$file){
  $reader=[IO.StreamReader]::new($stream)
  try{return ($reader.ReadToEnd()|ConvertFrom-Json)}finally{$reader.Dispose()}
 }
-& "$fx\csc.exe" /nologo /platform:x64 /target:winexe /optimize+ /main:KModeMonitor.SessionHost /r:System.Management.dll /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll "/out:$monitor" "$repo\src\Telemetry.cs" "$repo\src\SessionHost.cs"
+& "$fx\csc.exe" /nologo /platform:x64 /target:winexe /optimize+ /main:KModeMonitor.SessionHost /r:System.Management.dll /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll "/out:$monitor" "$repo\src\Telemetry.cs" "$repo\src\SessionHost.cs" "$repo\src\DeskApps.cs" "$repo\src\DeskMemory.cs"
 if($LASTEXITCODE){throw 'Monitor build failed'}
 & $monitor --verify|Out-Null
+if($LASTEXITCODE -ne 0 -and (Test-Path "$stats\monitor-error.txt")){Get-Content "$stats\monitor-error.txt"}
 Assert-Check ($LASTEXITCODE -eq 0) 'hardware and log parser fixtures'
+$desktop=Get-ChildItem -LiteralPath "$stats\QA" -Directory -Filter 'Telemetry-*'|Select-Object -First 1
+$summary=Get-Content -Raw -LiteralPath "$($desktop.FullName)\KMode\last-run.json"|ConvertFrom-Json
+Assert-Check ($summary.screen -eq '2560x1440' -and $summary.samples -eq 25 -and $summary.fps -eq 22 -and !$summary.tune) 'desktop PID, screen and raw runtime log'
+Assert-Check ($summary.pipelineHitches -eq 1 -and $summary.worstPipelineWaitMs -eq 21.7 -and $summary.compileThrottled -and !$summary.error) 'pipeline waits and low-memory throttling'
+Assert-Check ((Get-Content -Raw -LiteralPath "$($desktop.FullName)\Latest gameplay.txt") -notmatch 'deliberately-stale|obsolete-message|private-text') 'no raw desktop lines in gameplay report'
 & $monitor --sample|Out-Null
 $sample=Read-MonitorSample 'idle.json'
 Assert-Check ($LASTEXITCODE -eq 0 -and $sample.ramFree -ge 0 -and $sample.cpu -ge 0 -and !$sample.active -and $sample.runner -eq 'desktop') 'idle preview'

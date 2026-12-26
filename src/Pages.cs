@@ -44,14 +44,22 @@ namespace Coast {
    var p=opt.Current;
    Cap("SMOOTHNESS",230,234);Cap("DETAIL",646,234);
    Number("Real frame limit","Frames the game draws",230,263,p.Cap,new[]{30,40,60},v=>p.Cap=v," FPS");
-   Toggle("Frame generation",Machine.Gen?"Add a frame between real frames":"Requires a compatible RTX GPU",230,330,382,p.Generation,v=>p.Generation=v,Machine.Gen);
+   if(opt.Launcher==0&&Machine.Gen)
+    Cycle("Frame generation",p.Neural?"Choosing a rate turns DLSS 5 off":"DLSS multiplier",230,330,382,
+     new[]{"Off","2×","3×","4×"},Array.IndexOf(VodkaFrames.Choices,p.Factor(0)),i=>{p.Neural=false;p.VodkaFactor=VodkaFrames.Choices[i];});
+   else Toggle("Frame generation",Machine.Gen?"Add a frame between real frames":"Requires a compatible RTX GPU",230,330,382,p.Generation,v=>p.Generation=v,Machine.Gen);
    Toggle("NVIDIA Reflex","Reduce input delay",230,397,382,p.Reflex,v=>p.Reflex=v,Machine.Dlss);
    Toggle("Motion blur","Soften movement while driving",230,464,382,p.Blur,v=>p.Blur=v);
    Toggle("Full textures","Keep fine detail on surfaces",646,263,382,p.Full,v=>p.Full=v);
    Values("Sharpness","Bring out edges",646,330,p.Sharp,new[]{"default","off","0.1","0.2","0.3","0.4","0.5","0.6","0.7","0.8","0.9","1"},v=>p.Sharp=v);
    Toggle("HDR","Only for an HDR screen with HDR on",646,397,382,p.HDR,v=>p.HDR=v);
    Btn("Distance, crowds & traffic   →",646,467,382,41,()=>{opt.Launcher=0;dirty=true;Go(2);},dim,fg);
-   Tip(541,100,small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+Machine.Native,
+   if(opt.Launcher==0&&Machine.Gen){
+    bool installed=VodkaFrames.HasNeuralModel();
+    Toggle("DLSS 5 Neural Rendering",installed?"Single pass · Pauses frame generation":"Check the model in VODKA > Runtimes",230,541,382,
+     p.Neural,v=>p.Neural=v,installed||p.Neural);
+    Wrap(p.Neural?"Experimental. Turn off Neural Rendering to restore the last frame setting.":"Use 2× for 60 Hz. Try 3× or 4× on a high refresh display. Reflex helps reduce input delay.",646,545,377,14);
+   }else Tip(541,100,small[opt.Screen]+"   /   "+opt.Size.Replace("x"," × ")+"   /   "+Machine.Picture(opt),
     Recommendation()+(Machine.Gen?" Aim for 30 real FPS with 2× generation.":" Keep generation off for this GPU.")+" Lower distance if busy streets slow down.");
   }
   void Launchers(){
@@ -258,7 +266,8 @@ namespace Coast {
    Wrap("Save only keeps changes in GTA K Mode. Sync writes them to launcher files. Undo restores the previous saved version if the files are still unchanged.",230,567,796);
    Btn("See what’s new  →",230,616,191,33,()=>Process.Start(new ProcessStartInfo(assets+"Features.txt"){UseShellExecute=true}),panel,accent);
    Btn("Recover last good settings",436,616,261,33,Recover,dim,fg);
-   Btn("Credits  /  3.2",820,616,208,33,()=>Warn("GTA K Mode 3.2.0\nCreated by Sheikh Mamoon Ijaz (@SheikhMamoonIjaz)\n\nLauncher projects\nVODKA   /   skuza-oss and contributors\nAmericas Launcher   /   isaac-btw and contributors\nLarpCity   /   larpcity and contributors\n\nOriginal GTA K Mode code and artwork are available under the MIT license. See CREDITS.md and LICENSE in the app folder.\n\ngithub.com/SheikhMamoonIjaz/gta-k-mode"),dim,fg);
+   var release=typeof(Hub).Assembly.GetName().Version.ToString(3);
+   Btn("Credits  /  "+release,820,616,208,33,()=>Warn("GTA K Mode "+release+"\nCreated by Sheikh Mamoon Ijaz (@SheikhMamoonIjaz)\n\nLauncher projects\nVODKA   /   skuza-oss and contributors\nAmericas Launcher   /   isaac-btw and contributors\nLarpCity   /   larpcity and contributors\n\nOriginal GTA K Mode code and artwork are available under the MIT license. See CREDITS.md and LICENSE in the app folder.\n\ngithub.com/SheikhMamoonIjaz/gta-k-mode"),dim,fg);
   }
   void Guide(){
    Start("QUICK GUIDE","F1 opens this guide. Press F11 for full screen and Esc to return to a window.");

@@ -222,7 +222,11 @@ namespace Coast {
   void Home(){
    Hero(230,81,798,216);
    Cap("CHOOSE A LAUNCHER",230,320);
-   Btn(Upgrade?"Updates ready  →":"Apps & updates  →",591,310,247,34,ViewUpdates,"Transparent",Upgrade?gold:mint,14,"Transparent");
+   Btn("Shaders & VRAM  →",447,310,193,34,()=>{
+    using(var desk=Process.Start(new ProcessStartInfo(typeof(Hub).Assembly.Location,"--desk-memory"){UseShellExecute=false,WorkingDirectory=Sync.Root}))
+     if(desk!=null)WindowState=WindowState.Minimized;
+   },"Transparent",gold,14,"Transparent").ToolTip="Open the GTA 6 Game Mode dashboard. Its VODKA profiles are separate.";
+   Btn(Upgrade?"Updates ready  →":"Apps & updates  →",645,310,193,34,ViewUpdates,"Transparent",Upgrade?gold:mint,14,"Transparent");
    Btn("Launcher settings  →",853,310,175,34,()=>Go(2),"Transparent",mint,14,"Transparent");
    for(int j=0;j<3;j++){int i=j;Choice(230+270*i,351,258,70,names[i],LauncherLine(i),7+i,opt.Launcher==i,()=>Pick(i),new[]{mint,pink,"#BDADFF"}[i]);}
    Cap("DISPLAY",230,447);Btn(opt.Automatic?"✓  Auto detect  →":"Auto detect  →",464,436,151,34,()=>Go(7),"Transparent",opt.Automatic?mint:muted,14,"Transparent");
